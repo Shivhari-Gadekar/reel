@@ -4,669 +4,1798 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reel Builder: Ramdwara</title>
+    <title>Reel Builder by Yogesh</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+    <!-- MP4 muxer (WebCodecs output -> .mp4). jsDelivr first, unpkg as fallback. -->
+    <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js"></script>
+    <script>window.Mp4Muxer || document.write('<script src="https://unpkg.com/mp4-muxer@5.2.2/build/mp4-muxer.js"><\/script>');</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Eczar:wght@400;700&amp;family=Noto+Serif+Devanagari:wght@400;700&amp;family=Playfair+Display:wght@400;700&amp;family=Poppins:wght@400;700&amp;display=swap"
+        rel="stylesheet">
     <style>
-        input[type="file"]::file-selector-button {
-            font-weight: 500;
-        }
+        html { -webkit-text-size-adjust: 100%; }
+        body { overflow-x: hidden; }
+        button, .btn, summary { touch-action: manipulation; }
 
-        input[type=number]::-webkit-inner-spin-button,
-        input[type=number]::-webkit-outer-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
-        }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: .9rem; padding: 1rem; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+        details.card > summary.sec { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-weight: 600; font-size: 1.05rem; color: #334155; list-style: none; min-height: 1.75rem; }
+        details.card > summary.sec::after { content: '▾'; color: #94a3b8; transition: transform .15s; }
+        details.card:not([open]) > summary.sec::after { transform: rotate(-90deg); }
+        details.card[open] > summary.sec { margin-bottom: .75rem; }
+        summary { list-style: none; }
+        summary::-webkit-details-marker { display: none; }
 
-        input[type=number] {
-            -moz-appearance: textfield;
-        }
+        .inp { width: 100%; border: 1px solid #cbd5e1; border-radius: .5rem; padding: .45rem .6rem; font-size: .9rem; background: #fff; min-width: 0; }
+        .inp:focus { outline: 2px solid #3b82f6; border-color: #3b82f6; }
+        .lbl { display: block; font-size: .75rem; font-weight: 500; color: #64748b; margin-bottom: .2rem; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border-radius: .6rem; padding: .6rem .9rem; min-height: 2.5rem; font-weight: 600; font-size: .875rem; transition: .15s; cursor: pointer; user-select: none; }
+        .btn-primary { background: #2563eb; color: #fff; }
+        .btn-primary:hover { background: #1d4ed8; }
+        .btn-ghost { background: #f1f5f9; color: #334155; }
+        .btn-ghost:hover { background: #e2e8f0; }
+        .btn-danger { background: #dc2626; color: #fff; }
+        .btn-danger:hover { background: #b91c1c; }
+        .btn-green { background: #16a34a; color: #fff; }
+        .btn-green:hover { background: #15803d; }
+        .btn:disabled { opacity: .45; cursor: not-allowed; }
+        .btn-sm { min-height: 2rem; padding: .3rem .7rem; font-size: .75rem; }
+        input[type=range] { width: 100%; accent-color: #2563eb; height: 1.75rem; }
+        input[type=color] { height: 2.5rem; width: 100%; border: 1px solid #cbd5e1; border-radius: .5rem; padding: 2px; background: #fff; cursor: pointer; }
+        input[type=file].file { font-size: .85rem; width: 100%; }
 
-        /* Styles for the crop modal */
-        #cropModal {
-            display: none;
-        }
+        .tilebtn { height: 2.75rem; font-size: 1.1rem; color: #334155; background: #f8fafc; }
+        .tilebtn:active { background: #e2e8f0; }
+        .tilebtn + .tilebtn { border-left: 1px solid #e2e8f0; }
 
-        #cropModal.flex {
-            display: flex;
-        }
+        .tab { padding: .55rem; border-radius: .6rem; font-weight: 600; font-size: .875rem; color: #475569; }
+        .tab.on { background: #fff; color: #1d4ed8; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
 
-        /* Ensure cropper image is not tiny before it loads */
-        #imageToCrop {
-            max-width: 80vw;
-            max-height: 70vh;
+        #cropImg { display: block; max-width: 100%; max-height: 45vh; max-height: 45dvh; }
+        #trimCanvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 38vh; max-height: 38dvh; }
+        .sheet-foot { padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+
+        /* phones: bigger text in inputs (prevents iOS zoom-on-focus) and full-height editor sheet */
+        @media (max-width: 639px) {
+            .inp { font-size: 16px; }
+            .sheet { height: 100vh; height: 100dvh; }
+            .btn { font-size: .9rem; }
         }
     </style>
 </head>
 
-<body
-    class="bg-slate-100 font-sans antialiased text-slate-800 lg:flex lg:items-center lg:justify-center lg:min-h-screen">
-    <div class="container mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+<body class="bg-slate-100 font-sans antialiased text-slate-800">
 
-        <main class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+    <header class="max-w-7xl mx-auto px-4 pt-4 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-800">🎬 Reel Builder</h1>
+            <p class="text-xs sm:text-sm text-slate-500">Choose photos/videos from your gallery → edit text &amp; background → download MP4.</p>
+        </div>
+        <button id="resetAllBtn" class="btn btn-ghost btn-sm shrink-0">↺ Reset all</button>
+    </header>
 
-            <div class="lg:col-span-3 flex flex-col gap-6">
+    <main class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-5 gap-4 lg:gap-6">
 
-                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                    <label for="folderInput" class="block text-lg font-semibold text-slate-700">1. Select Images
-                        Folder</label>
-                    <p class="text-sm text-slate-500 mb-4">Images will be sorted alphabetically by filename.</p>
-                    <input id="folderInput" type="file" webkitdirectory directory multiple
-                        class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer" />
-                </div>
-
-                <!-- NEW: Image Review and Crop Section -->
-                <div id="imageReviewContainer" class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hidden">
-                    <h2 class="text-lg font-semibold text-slate-700 mb-4">2. Review & Crop Images</h2>
-                    <div id="imageThumbnailGrid"
-                        class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4 max-h-96 overflow-y-auto p-2 bg-slate-50 rounded-lg">
-                        <!-- Image thumbnails will be injected here -->
+        <!-- ================= PREVIEW + EXPORT PANEL ================= -->
+        <aside
+            class="order-first lg:order-last lg:col-span-2 sticky top-0 z-30 lg:top-4 lg:self-start -mx-4 px-4 py-2 bg-slate-100/95 backdrop-blur border-b border-slate-200 lg:border-0 lg:mx-0 lg:p-0 lg:bg-transparent">
+            <div class="flex gap-3 lg:flex-col lg:items-center">
+                <button id="previewBtn" type="button" aria-label="Enlarge preview"
+                    class="shrink-0 self-start rounded-xl bg-gray-900 p-1 w-16 sm:w-24 lg:w-[270px] lg:p-2 lg:rounded-[2rem] shadow-lg">
+                    <canvas id="previewCanvas" width="360" height="640"
+                        class="w-full block rounded-lg lg:rounded-[1.5rem] bg-black" style="aspect-ratio:9/16"></canvas>
+                </button>
+                <div class="flex-1 min-w-0 w-full lg:max-w-md">
+                    <div class="flex gap-2">
+                        <button id="startBtn" class="btn btn-primary flex-1">▶ Create MP4</button>
+                        <button id="stopBtn" class="btn btn-danger" disabled>✖ Cancel</button>
                     </div>
-                </div>
-
-                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                    <h2 class="text-lg font-semibold text-slate-700 mb-4">3. Add Intro & Outro (Optional)</h2>
-                    <p class="text-sm text-slate-500 mb-4">Uses default videos from the repository if none are selected.
-                    </p>
-                    <div class="grid sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="introFile" class="block text-sm font-medium text-slate-600 mb-2">Intro
-                                Video</label>
-                            <input id="introFile" type="file" accept="video/*"
-                                class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100 cursor-pointer" />
-                        </div>
-                        <div>
-                            <label for="outroFile" class="block text-sm font-medium text-slate-600 mb-2">Outro
-                                Video</label>
-                            <input id="outroFile" type="file" accept="video/*"
-                                class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100 cursor-pointer" />
+                    <div class="mt-2 h-2 rounded bg-slate-200 overflow-hidden">
+                        <div id="bar" class="h-full bg-blue-600" style="width:0%;transition:width .2s"></div>
+                    </div>
+                    <div id="status" class="mt-2 text-xs lg:text-sm leading-snug text-slate-600 cursor-pointer lg:cursor-default">Ready. Choose photos or videos from your gallery.</div>
+                    <div id="result" class="mt-2 hidden">
+                        <div class="flex flex-wrap gap-2">
+                            <a id="dlBtn" class="btn btn-green" download="reel.mp4">⬇ Download MP4</a>
+                            <span id="shareWrap" class="hidden"><button id="shareBtn" class="btn btn-ghost">📤 Share</button></span>
+                            <button id="watchBtn" class="btn btn-ghost">▶ Watch</button>
                         </div>
                     </div>
-                </div>
-
-                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                    <h2 class="text-lg font-semibold text-slate-700 mb-4">4. Image Template</h2>
-                    <div class="grid sm:grid-cols-2 gap-6">
-                        <div class="space-y-4">
-                            <input id="branchText" type="text" placeholder="Ramdwara Branch (e.g., Pune)"
-                                class="p-1 ps-2 w-full rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                            <input id="satsangPlaceText" type="text" placeholder="Satsang Place (e.g., Alandi)"
-                                class="p-1 ps-2 w-full rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                            <div class="flex items-center gap-4">
-                                <label for="templateBgColor"
-                                    class="text-sm font-medium text-slate-600">Background:</label>
-                                <input id="templateBgColor" type="color" value="#FEF2F2"
-                                    class="h-10 w-16 rounded-md border-slate-300 cursor-pointer">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-slate-600 mb-2">Template Preview:</label>
-                            <canvas id="templatePreviewCanvas"
-                                class="w-full aspect-[9/16] bg-slate-200 rounded-lg border border-black"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-            <div class="lg:col-span-2 flex flex-col items-center lg:items-start">
-                <h2 class="text-lg font-semibold text-slate-700 mb-4 self-center lg:self-start">Preview</h2>
-
-                <div
-                    class="relative mx-auto border-gray-900 bg-gray-900 border-[8px] rounded-[2.5rem] h-[512px] w-[288px] shadow-xl">
-                    <div
-                        class="w-[80px] h-[14px] bg-gray-900 top-0 rounded-b-[1rem] left-1/2 -translate-x-1/2 absolute">
-                    </div>
-                    <div id="preview" class="rounded-[2rem] overflow-hidden w-full h-full bg-black"></div>
-                </div>
-
-                <div id="status"
-                    class="w-full max-w-md mt-6 bg-white p-4 rounded-xl shadow-sm border border-slate-200 min-h-[100px] text-sm">
-                    Ready to build your reel.
-                </div>
-
-                <div class="w-full max-w-md mt-6 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                    <h2 class="text-lg font-semibold text-slate-700 mb-4">5. Audio & Settings</h2>
-                    <div class="space-y-4">
-                        <div>
-                            <label for="audioFile" class="block text-sm font-medium text-slate-600 mb-2">Background
-                                Audio</label>
-                            <input id="audioFile" type="file" accept="audio/*"
-                                class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100 cursor-pointer" />
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <label for="secPer" class="text-sm font-medium text-slate-600">Seconds per image:</label>
-                            <input id="secPer" type="number" value="5" min="1"
-                                class="w-16 text-center border-slate-300 border py-1 shadow-sm focus:border-blue-500 focus:ring-blue-500 rounded-md" />
-                        </div>
-                    </div>
-                </div>
-
-                <div class="w-full max-w-md mt-6 flex gap-4">
-                    <button id="startBtn"
-                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:scale-100 disabled:bg-slate-400">Start
-                        & Record</button>
-                    <button id="stopBtn" disabled
-                        class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:scale-100 disabled:bg-slate-400">Stop</button>
                 </div>
             </div>
-        </main>
-    </div>
+        </aside>
 
-    <!-- NEW: Crop Modal -->
-    <div id="cropModal" class="fixed inset-0 bg-black bg-opacity-75 items-center justify-center p-4">
-        <div class="bg-white p-6 rounded-xl shadow-lg max-w-4xl w-full">
-            <h2 id="cropModalTitle" class="text-xl font-semibold mb-4">Crop Media</h2>
+        <!-- ================= CONTROLS ================= -->
+        <div class="lg:col-span-3 flex flex-col gap-4 min-w-0">
 
-            <!-- Image or Video Frame -->
-            <div>
-                <img id="imageToCrop" src="" alt="Media to crop">
+            <!-- 1. MEDIA -->
+            <details class="card" open data-open-mobile>
+                <summary class="sec">1. Choose Photos / Videos</summary>
+                <div class="flex flex-wrap gap-2">
+                    <label class="btn btn-primary">📷 Choose from gallery
+                        <input id="mediaInput" type="file" accept="image/*,video/*" multiple hidden>
+                    </label>
+                    <span class="hidden sm:inline-block">
+                        <label class="btn btn-ghost">📁 Folder
+                            <input id="folderInput" type="file" webkitdirectory multiple hidden>
+                        </label>
+                    </span>
+                    <button id="sortBtn" class="btn btn-ghost">Sort A→Z</button>
+                    <button id="clearBtn" class="btn btn-ghost">🗑 Remove all</button>
+                </div>
+                <p id="mediaInfo" class="text-xs text-slate-500 mt-2">No media selected.</p>
+                <div id="grid" class="grid grid-cols-2 min-[480px]:grid-cols-3 md:grid-cols-4 gap-2 mt-3"></div>
+                <p class="text-[11px] text-slate-400 mt-2">Tap a photo to preview it. ◀ ▶ change the order, ⟳ rotates, ✂ opens the editor (crop, rotate, trim, duration), ✕ removes.</p>
+            </details>
+
+            <!-- 2. TEXT -->
+            <details class="card" open data-open-mobile>
+                <summary class="sec">2. Text (everything is editable)</summary>
+                <div id="layers" class="space-y-2"></div>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <button id="addLayerBtn" class="btn btn-ghost">➕ Add text line</button>
+                    <button id="resetTextBtn" class="btn btn-ghost">↺ Reset text</button>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mt-4">
+                    <div>
+                        <label class="lbl">Font</label>
+                        <select class="inp" data-bind="font">
+                            <option value="Noto Serif Devanagari">Noto Serif Devanagari (default)</option>
+                            <option value="system">System font</option>
+                            <option value="Poppins">Poppins</option>
+                            <option value="Eczar">Eczar</option>
+                            <option value="Playfair Display">Playfair (Serif)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Color for all text</label>
+                        <input id="allTextColor" type="color" value="#1f2937">
+                    </div>
+                    <label class="flex items-center gap-2 text-sm col-span-2">
+                        <input type="checkbox" data-bind="shadow" class="h-5 w-5"> Text shadow (easier to read on photos / dark backgrounds)
+                    </label>
+                </div>
+            </details>
+
+            <!-- 3. BACKGROUND -->
+            <details class="card">
+                <summary class="sec">3. Background</summary>
+                <select class="inp" data-bind="bg.mode">
+                    <option value="gradient">Gradient</option>
+                    <option value="solid">Solid color</option>
+                    <option value="image">Image</option>
+                </select>
+
+                <div id="bgGradient" class="mt-3 space-y-3">
+                    <div>
+                        <label class="lbl">Gradient presets</label>
+                        <div id="gradPresets" class="flex flex-wrap gap-2"></div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3 items-end">
+                        <div><label class="lbl">Start</label><input type="color" data-bind="bg.c1"></div>
+                        <div><label class="lbl">End</label><input type="color" data-bind="bg.c2"></div>
+                        <div>
+                            <label class="lbl flex items-center gap-1"><input type="checkbox" data-bind="bg.use3" class="h-4 w-4"> Middle</label>
+                            <input type="color" data-bind="bg.c3">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="lbl">Direction (angle) <span data-val="bg.angle" data-unit="°"></span></label>
+                        <input type="range" min="0" max="360" step="1" data-bind="bg.angle">
+                    </div>
+                </div>
+
+                <div id="bgSolidBox" class="mt-3">
+                    <label class="lbl">Background color</label>
+                    <input type="color" data-bind="bg.solid">
+                </div>
+
+                <div id="bgImageBox" class="mt-3 space-y-3">
+                    <div>
+                        <label class="lbl">Background image (from gallery)</label>
+                        <input id="bgFile" class="file" type="file" accept="image/*">
+                    </div>
+                    <div>
+                        <label class="lbl">Dark overlay (keeps text readable) <span data-val="bg.dim" data-unit="%"></span></label>
+                        <input type="range" min="0" max="85" step="1" data-bind="bg.dim">
+                    </div>
+                </div>
+            </details>
+
+            <!-- 4. MEDIA FRAME -->
+            <details class="card">
+                <summary class="sec">4. Photo / Video Frame</summary>
+                <div class="flex justify-end mb-2">
+                    <button id="resetFrameBtn" class="btn btn-ghost btn-sm">↺ Reset frame settings</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="lbl">Top offset <span data-val="media.top" data-unit="%"></span></label>
+                        <input type="range" min="0" max="90" step="0.5" data-bind="media.top">
+                    </div>
+                    <div>
+                        <label class="lbl">Frame height <span data-val="media.height" data-unit="%"></span></label>
+                        <input type="range" min="10" max="100" step="0.5" data-bind="media.height">
+                    </div>
+                    <div>
+                        <label class="lbl">Side margin <span data-val="media.margin" data-unit="%"></span></label>
+                        <input type="range" min="0" max="20" step="0.5" data-bind="media.margin">
+                    </div>
+                    <div>
+                        <label class="lbl">Corner radius <span data-val="media.radius" data-unit="%"></span></label>
+                        <input type="range" min="0" max="12" step="0.5" data-bind="media.radius">
+                    </div>
+                    <div>
+                        <label class="lbl">Fit</label>
+                        <select class="inp" data-bind="media.fit">
+                            <option value="cover">Cover (fill the frame)</option>
+                            <option value="contain">Contain (show everything)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Video layout</label>
+                        <select class="inp" data-bind="media.videoLayout">
+                            <option value="frame">Inside frame (with text)</option>
+                            <option value="full">Full screen (no text)</option>
+                        </select>
+                    </div>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" data-bind="media.zoom" class="h-5 w-5"> Slow zoom on photos</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" data-bind="media.fade" class="h-5 w-5"> Fade photos in/out</label>
+                    <div id="zoomAmtWrap" class="sm:col-span-2">
+                        <label class="lbl">Zoom amount <span data-val="media.zoomAmt" data-unit="%"></span></label>
+                        <input type="range" min="2" max="40" step="1" data-bind="media.zoomAmt">
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-2">Tip: set Top offset to 0 and Frame height to 100 to make the photo/video fill the whole screen, with the text shown on top.</p>
+            </details>
+
+            <!-- 5. INTRO / OUTRO -->
+            <details class="card">
+                <summary class="sec">5. Intro &amp; Outro (optional)</summary>
+                <p class="text-xs text-slate-500 mb-3">If you don't choose a video, the repository's <code>intro.mp4</code> / <code>outro.mp4</code> is used (if found).</p>
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="lbl flex items-center gap-2"><input type="checkbox" data-bind="useIntro" class="h-5 w-5"> Use intro</label>
+                        <input id="introFile" class="file" type="file" accept="video/*">
+                    </div>
+                    <div>
+                        <label class="lbl flex items-center gap-2"><input type="checkbox" data-bind="useOutro" class="h-5 w-5"> Use outro</label>
+                        <input id="outroFile" class="file" type="file" accept="video/*">
+                    </div>
+                </div>
+            </details>
+
+            <!-- 6. AUDIO & OUTPUT -->
+            <details class="card">
+                <summary class="sec">6. Audio &amp; Output Quality</summary>
+                <div class="space-y-3">
+                    <div>
+                        <label class="lbl">Background music</label>
+                        <input id="audioFile" class="file" type="file" accept="audio/*">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="lbl">Music volume <span data-val="audio.musicVol" data-unit="%"></span></label>
+                            <input type="range" min="0" max="100" step="1" data-bind="audio.musicVol">
+                        </div>
+                        <div>
+                            <label class="lbl">Video sound volume <span data-val="audio.videoVol" data-unit="%"></span></label>
+                            <input type="range" min="0" max="100" step="1" data-bind="audio.videoVol">
+                        </div>
+                        <label class="flex items-center gap-2 text-sm"><input type="checkbox" data-bind="audio.loop" class="h-5 w-5"> Loop music</label>
+                        <label class="flex items-center gap-2 text-sm"><input type="checkbox" data-bind="audio.videoSound" class="h-5 w-5"> Keep original video sound</label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="lbl">Seconds per photo</label>
+                            <input type="number" inputmode="decimal" min="1" max="60" step="0.5" class="inp" data-bind="secPer">
+                        </div>
+                        <div>
+                            <label class="lbl">FPS</label>
+                            <select class="inp" data-bind="out.fps">
+                                <option value="30">30 fps</option>
+                                <option value="24">24 fps</option>
+                                <option value="60">60 fps</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lbl">Resolution</label>
+                            <select class="inp" data-bind="out.res">
+                                <option value="1080">1080 × 1920 (Full HD)</option>
+                                <option value="720">720 × 1280 (HD, smaller file)</option>
+                                <option value="540">540 × 960 (Light)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lbl">Quality</label>
+                            <select class="inp" data-bind="out.quality">
+                                <option value="best">Best (~20 Mbps)</option>
+                                <option value="high">High (~12 Mbps)</option>
+                                <option value="balanced">Balanced (~7 Mbps)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </details>
+        </div>
+    </main>
+
+    <!-- ================= EDITOR (crop / rotate / trim) ================= -->
+    <div id="editModal" class="fixed inset-0 z-50 hidden bg-black/70 sm:p-3 sm:items-center sm:justify-center">
+        <div class="sheet bg-white w-full sm:h-auto sm:max-h-[95vh] sm:max-w-3xl sm:rounded-2xl flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-2 px-4 py-2 border-b border-slate-200">
+                <h2 id="editTitle" class="text-base font-semibold">Edit</h2>
+                <button id="editX" class="btn btn-ghost btn-sm" aria-label="Close">✕</button>
             </div>
 
-            <!-- Video Trim Controls -->
-            <div id="trimControls" class="mt-6 hidden">
-                <h3 class="text-md font-semibold mb-2">Trim Video</h3>
-                <div class="flex items-center gap-2 mb-2">
-                    <label class="text-sm w-24">Start Time:</label>
-                    <input id="trimStart" type="range" min="0" max="100" step="0.1" value="0" class="w-full">
-                    <span id="trimStartLabel" class="text-xs w-12 text-right">0s</span>
+            <div class="flex-1 overflow-y-auto p-4">
+                <div class="flex flex-wrap items-center gap-2 mb-3">
+                    <button id="rotL" class="btn btn-ghost">⟲ Rotate left</button>
+                    <button id="rotR" class="btn btn-ghost">⟳ Rotate right</button>
+                    <span id="rotInfo" class="text-xs text-slate-500"></span>
                 </div>
-                <div class="flex items-center gap-2">
-                    <label class="text-sm w-24">End Time:</label>
-                    <input id="trimEnd" type="range" min="0" max="100" step="0.1" value="100" class="w-full">
-                    <span id="trimEndLabel" class="text-xs w-12 text-right">0s</span>
+
+                <div id="editTabs" class="hidden grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-3">
+                    <button class="tab on" data-tab="crop">✂ Crop</button>
+                    <button class="tab" data-tab="trim">🎞 Trim</button>
+                </div>
+
+                <!-- crop panel -->
+                <div id="panelCrop">
+                    <div class="flex justify-center bg-slate-100 rounded-lg p-1 min-h-[120px]">
+                        <img id="cropImg" alt="">
+                    </div>
+                    <div id="aspectBtns" class="flex flex-wrap gap-2 mt-3"></div>
+                    <p id="cropHint" class="text-[11px] text-slate-400 mt-2">Drag the box to choose which part is shown.</p>
+                    <div id="durBox" class="mt-4 hidden">
+                        <label class="lbl">Duration of this photo in seconds (blank = default)</label>
+                        <input id="editDur" type="number" inputmode="decimal" min="0.5" max="60" step="0.5" class="inp !w-40" placeholder="default">
+                    </div>
+                </div>
+
+                <!-- trim panel -->
+                <div id="panelTrim" class="hidden">
+                    <div class="flex justify-center bg-black rounded-lg overflow-hidden min-h-[100px]">
+                        <canvas id="trimCanvas" width="320" height="180"></canvas>
+                    </div>
+                    <div class="flex items-center gap-2 mt-3">
+                        <button id="tPlay" class="btn btn-primary">▶ Play</button>
+                        <button id="tSound" class="btn btn-ghost" aria-label="Toggle sound">🔇</button>
+                        <div id="tTime" class="ml-auto text-sm font-mono text-slate-700">0:00.0 / 0:00.0</div>
+                    </div>
+
+                    <div class="mt-4 px-3">
+                        <div id="strip" class="relative h-14 rounded-md bg-slate-800 touch-none select-none cursor-pointer">
+                            <div id="stripTiles" class="absolute inset-0 flex overflow-hidden rounded-md"></div>
+                            <div id="shadeL" class="absolute top-0 bottom-0 left-0 bg-black/60 rounded-l-md pointer-events-none"></div>
+                            <div id="shadeR" class="absolute top-0 bottom-0 right-0 bg-black/60 rounded-r-md pointer-events-none"></div>
+                            <div id="selBox" class="absolute top-0 bottom-0 border-y-2 border-yellow-400 pointer-events-none"></div>
+                            <div id="hStart" class="absolute -top-1 -bottom-1 w-4 -ml-2 bg-yellow-400 rounded-md pointer-events-none flex items-center justify-center"><span class="w-0.5 h-5 bg-black/50 rounded"></span></div>
+                            <div id="hEnd" class="absolute -top-1 -bottom-1 w-4 -ml-2 bg-yellow-400 rounded-md pointer-events-none flex items-center justify-center"><span class="w-0.5 h-5 bg-black/50 rounded"></span></div>
+                            <div id="playhead" class="absolute -top-2 -bottom-2 w-0.5 -ml-px bg-white shadow pointer-events-none"></div>
+                        </div>
+                    </div>
+
+                    <div id="tSel" class="mt-3 text-sm text-slate-700 text-center"></div>
+
+                    <div class="grid grid-cols-2 gap-2 mt-3">
+                        <button id="setStart" class="btn btn-ghost">⇤ Set start here</button>
+                        <button id="setEnd" class="btn btn-ghost">Set end here ⇥</button>
+                        <button id="nudgeBack" class="btn btn-ghost">◀ 0.1 s</button>
+                        <button id="nudgeFwd" class="btn btn-ghost">0.1 s ▶</button>
+                    </div>
+                    <div class="mt-2 flex justify-end">
+                        <button id="tFull" class="btn btn-ghost btn-sm">↺ Use full length</button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-2">Drag the yellow handles to choose the part to keep. Tap or drag on the strip to move the playhead, then use “Set start/end here” for precise cuts.</p>
                 </div>
             </div>
 
-            <div class="mt-6 flex justify-end gap-4">
-                <button id="cancelCropBtn"
-                    class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold py-2 px-6 rounded-lg">Cancel</button>
-                <button id="saveCropBtn"
-                    class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg">Save</button>
+            <div class="sheet-foot border-t border-slate-200 px-4 pt-3 flex flex-wrap justify-end gap-2">
+                <button id="resetCropBtn" class="btn btn-ghost mr-auto">↺ Clear edits</button>
+                <button id="cancelEditBtn" class="btn btn-ghost">Cancel</button>
+                <button id="saveEditBtn" class="btn btn-primary">Save</button>
             </div>
         </div>
     </div>
 
+    <!-- ================= RESULT VIDEO MODAL ================= -->
+    <div id="watchModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3">
+        <div class="relative">
+            <button id="watchClose" class="absolute -top-3 -right-3 z-10 btn btn-danger !rounded-full !px-3 !min-h-0 !py-1" aria-label="Close">✕</button>
+            <video id="watchVideo" controls playsinline class="rounded-xl bg-black" style="max-height:85vh;max-width:92vw"></video>
+        </div>
+    </div>
+
+    <!-- ================= BIG PREVIEW MODAL ================= -->
+    <div id="bigModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3">
+        <div class="relative">
+            <button id="bigClose" class="absolute -top-3 -right-3 z-10 btn btn-danger !rounded-full !px-3 !min-h-0 !py-1" aria-label="Close">✕</button>
+            <canvas id="bigCanvas" width="540" height="960" class="rounded-xl bg-black"
+                style="aspect-ratio:9/16;height:auto;width:min(92vw,calc(88vh*0.5625));width:min(92vw,calc(88dvh*0.5625))"></canvas>
+        </div>
+    </div>
 
     <script>
-        (async function () {
-            // --- CONFIGURATION ---
-            const OUT_W = 1080, OUT_H = 1920;
-            const PREVIEW_W = 272, PREVIEW_H = 496;
-            const FPS = 30;
+        (() => {
+            'use strict';
+
+            /* =====================================================================
+             *  CONFIG
+             * ===================================================================== */
             const DEFAULT_INTRO_URL = './intro.mp4';
             const DEFAULT_OUTRO_URL = './outro.mp4';
+            const LS_KEY = 'ramdwara-reel-builder-v2';
+            const PREVIEW_W = 360, PREVIEW_H = 640;
+            const AUDIO_SR = 48000;
+            const MAX_VIDEO_AUDIO_BYTES = 400 * 1024 * 1024;
+            const MIN_TRIM = 0.3;
 
-            // --- GET ELEMENTS ---
-            const folderInput = document.getElementById('folderInput');
-            const imageReviewContainer = document.getElementById('imageReviewContainer');
-            const imageThumbnailGrid = document.getElementById('imageThumbnailGrid');
-            const introFile = document.getElementById('introFile');
-            const outroFile = document.getElementById('outroFile');
-            const audioFile = document.getElementById('audioFile');
-            const secPerInput = document.getElementById('secPer');
-            const startBtn = document.getElementById('startBtn');
-            const stopBtn = document.getElementById('stopBtn');
-            const preview = document.getElementById('preview');
-            const status = document.getElementById('status');
-            const branchText = document.getElementById('branchText');
-            const satsangPlaceText = document.getElementById('satsangPlaceText');
-            const templateBgColor = document.getElementById('templateBgColor');
-            const templatePreviewCanvas = document.getElementById('templatePreviewCanvas');
-            const templatePreviewCtx = templatePreviewCanvas.getContext('2d');
-
-            // --- CROP MODAL ELEMENTS ---
-            const cropModal = document.getElementById('cropModal');
-            const imageToCrop = document.getElementById('imageToCrop');
-            const cancelCropBtn = document.getElementById('cancelCropBtn');
-            const saveCropBtn = document.getElementById('saveCropBtn');
-
-            // --- STATE MANAGEMENT ---
-            let imageState = []; // To hold { file, originalSrc, croppedSrc, name, cropData }
-            let cropperInstance = null;
-            let currentCropIndex = -1;
-
-            // --- PREVIEW & OFFSCREEN CANVASES ---
-            const previewCanvas = document.createElement('canvas');
-            previewCanvas.width = PREVIEW_W;
-            previewCanvas.height = PREVIEW_H;
-            preview.appendChild(previewCanvas);
-            const pctx = previewCanvas.getContext('2d');
-            const offscreenCanvas = document.createElement('canvas');
-            offscreenCanvas.width = OUT_W;
-            offscreenCanvas.height = OUT_H;
-            const octx = offscreenCanvas.getContext('2d');
-
-            // --- HELPER FUNCTIONS ---
-            const updateStatus = (msg, isError = false) => {
-                status.innerHTML = msg;
-                status.className = status.className.replace(/text-(red|green)-700/, '');
-                if (isError) status.classList.add('text-red-700');
+            const DEFAULT_FONT = 'Noto Serif Devanagari';
+            const FONT_STACKS = {
+                [DEFAULT_FONT]: '"Noto Serif Devanagari", serif',
+                system: 'sans-serif',
+                'Poppins': '"Poppins", sans-serif',
+                'Eczar': '"Eczar", sans-serif',
+                'Playfair Display': '"Playfair Display", serif',
             };
 
+            const GRADIENT_PRESETS = [
+                { name: 'Saffron', c1: '#FFF7ED', c3: '#FDE68A', c2: '#FDBA74', angle: 180 },
+                { name: 'Sunrise', c1: '#FEF3C7', c3: '#FB923C', c2: '#F87171', angle: 170 },
+                { name: 'Blue', c1: '#E0F2FE', c3: '#BAE6FD', c2: '#93C5FD', angle: 180 },
+                { name: 'Green', c1: '#ECFDF5', c3: '#A7F3D0', c2: '#6EE7B7', angle: 160 },
+                { name: 'Pink', c1: '#FFF1F2', c3: '#FBCFE8', c2: '#F9A8D4', angle: 180 },
+                { name: 'Violet', c1: '#F5F3FF', c3: '#DDD6FE', c2: '#C4B5FD', angle: 180 },
+                { name: 'Gold', c1: '#FFFBEB', c3: '#FDE68A', c2: '#F59E0B', angle: 160 },
+            ];
 
+            function defaultLayers() {
+                return [
+                    { text: '।। सतस्वरुप राम ।।', y: 5, size: 3, bold: true, color: '#1f2937', visible: true },
+                    { text: 'रामद्वारा (जगतपाल) जलगाँव', y: 12, size: 4, bold: true, color: '#1f2937', visible: true },
+                    { text: ' महाराष्ट्र संचालित', y: 18, size: 4, bold: true, color: '#1f2937', visible: true },
+                    { prefix: 'शाखा : ', text: 'बुरहानपुर', y: 24, size: 4, bold: true, color: '#1f2937', visible: true },
+                    { text: 'राम नाम लो,', y: 77, size: 4, bold: true, color: '#1f2937', visible: true },
+                    { text: 'भाग जगाओ।', y: 83, size: 4, bold: true, color: '#1f2937', visible: true },
+                    { prefix: 'निमित्त :', text: '', placeholder: 'e.g. मृत्यु पश्चात', y: 90, size: 2.5, bold: true, color: '#1f2937', visible: true },
+                    { prefix: 'स्थान :', text: '', placeholder: 'e.g. खकनार', y: 95, size: 2.5, bold: true, color: '#1f2937', visible: true },
+                ];
+            }
 
-            function drawTemplateText(ctx, width, height, branch, satsang, bg) {
-                ctx.fillStyle = bg;
-                ctx.fillRect(0, 0, width, height);
-                ctx.fillStyle = '#1f2937';
+            function defaultMedia() {
+                return { top: 32, height: 36, margin: 0, radius: 0, fit: 'cover', zoom: true, zoomAmt: 10, fade: true, videoLayout: 'frame' };
+            }
+
+            function defaultState() {
+                return {
+                    font: DEFAULT_FONT,
+                    shadow: false,
+                    layers: defaultLayers(),
+                    bg: { mode: 'gradient', c1: '#FFF7ED', c2: '#FDBA74', c3: '#FDE68A', use3: true, angle: 180, solid: '#FEF2F2', dim: 20 },
+                    media: defaultMedia(),
+                    secPer: 5,
+                    useIntro: true,
+                    useOutro: true,
+                    audio: { musicVol: 100, videoVol: 100, loop: true, videoSound: true },
+                    out: { res: '1080', fps: '30', quality: 'high' },
+                };
+            }
+
+            /* =====================================================================
+             *  SMALL HELPERS
+             * ===================================================================== */
+            const $ = (id) => document.getElementById(id);
+            const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+            const _mc = new MessageChannel();
+            // Like setTimeout(0) but is NOT throttled when the tab is in the background.
+            const yieldNow = () => new Promise((r) => { _mc.port1.onmessage = () => r(); _mc.port2.postMessage(0); });
+            const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+            const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+            const fmtDur = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+            const fmtT = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60); const s = Math.floor((t - m * 60) * 10) / 10; return m + ':' + s.toFixed(1).padStart(4, '0'); };
+            const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+            const setPath = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
+
+            function h(tag, props = {}, ...kids) {
+                const el = document.createElement(tag);
+                for (const [k, v] of Object.entries(props)) {
+                    if (k === 'class') el.className = v;
+                    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+                    else if (k in el) { try { el[k] = v; } catch (e) { el.setAttribute(k, v); } }
+                    else el.setAttribute(k, v);
+                }
+                kids.flat().forEach((c) => el.append(c && c.nodeType ? c : document.createTextNode(c == null ? '' : c)));
+                return el;
+            }
+
+            function merge(base, saved) {
+                if (!saved || typeof saved !== 'object') return base;
+                for (const k of Object.keys(base)) {
+                    if (!(k in saved)) continue;
+                    if (Array.isArray(base[k])) { if (Array.isArray(saved[k])) base[k] = saved[k]; }
+                    else if (base[k] && typeof base[k] === 'object') merge(base[k], saved[k]);
+                    else if (typeof saved[k] === typeof base[k]) base[k] = saved[k];
+                }
+                return base;
+            }
+
+            /* ---------- rotation helpers (rot is 0 / 90 / 180 / 270, clockwise) ---------- */
+            const normRot = (r) => (((r % 360) + 360) % 360);
+            const rotDims = (w, h2, rot) => (normRot(rot) % 180 ? [h2, w] : [w, h2]);
+
+            function rotateCanvas(c, rot) {
+                rot = normRot(rot);
+                if (!rot) return c;
+                const swap = rot % 180 !== 0;
+                const o = document.createElement('canvas');
+                o.width = swap ? c.height : c.width;
+                o.height = swap ? c.width : c.height;
+                const x = o.getContext('2d');
+                x.translate(o.width / 2, o.height / 2);
+                x.rotate((rot * Math.PI) / 180);
+                x.drawImage(c, -c.width / 2, -c.height / 2);
+                return o;
+            }
+
+            // crop = normalized rect {x,y,w,h} (0..1) in the *rotated* image. dir: +1 = 90° clockwise, -1 = counter-clockwise
+            function rotateCrop(c, dir) {
+                if (!c) return c;
+                return dir > 0
+                    ? { x: 1 - (c.y + c.h), y: c.x, w: c.h, h: c.w }
+                    : { x: c.y, y: 1 - (c.x + c.w), w: c.h, h: c.w };
+            }
+
+            /* =====================================================================
+             *  STATE (autosaved in localStorage)
+             * ===================================================================== */
+            let state = (() => {
+                const d = defaultState();
+                try { merge(d, JSON.parse(localStorage.getItem(LS_KEY))); } catch (e) { /* ignore */ }
+                // The previous default was stored as "System". New System font selections use "system".
+                if (d.font === 'System') d.font = DEFAULT_FONT;
+                return d;
+            })();
+            const saveNow = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } };
+            const scheduleSave = debounce(saveNow, 400);
+
+            let items = [];            // gallery items
+            let itemSeq = 0;
+            let previewIdx = 0;
+            let bgImg = null, bgURL = null;
+            const bgCache = new Map();
+            let exporting = false, cancelled = false;
+            let notes = [];
+            let resultURL = null, resultBlob = null;
+
+            /* =====================================================================
+             *  STATUS / PROGRESS UI
+             * ===================================================================== */
+            const statusEl = $('status');
+            let statusPinned = false;
+            statusEl.addEventListener('click', () => { statusPinned = !statusPinned; statusEl.classList.toggle('line-clamp-2', !statusPinned); });
+            function setStatus(msg, kind) {
+                const expand = statusPinned || kind === 'err' || (kind === 'ok' && notes.length > 0);
+                statusEl.className = 'mt-2 text-xs lg:text-sm leading-snug cursor-pointer lg:cursor-default lg:line-clamp-none ' +
+                    (kind === 'err' ? 'text-red-700' : kind === 'ok' ? 'text-green-700' : 'text-slate-600') +
+                    (expand ? '' : ' line-clamp-2');
+                statusEl.innerHTML = `<div>${esc(msg)}</div>` +
+                    (notes.length ? `<ul class="mt-1 text-amber-700 list-disc pl-4">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '');
+            }
+            const note = (m) => { if (!notes.includes(m)) notes.push(m); };
+            const setProgress = (p) => { $('bar').style.width = clamp(p, 0, 100) + '%'; };
+
+            /* =====================================================================
+             *  DRAWING (shared by live preview, editor and final export)
+             * ===================================================================== */
+            function drawBackground(ctx, W, H) {
+                const b = state.bg;
+                if (b.mode === 'solid') {
+                    ctx.fillStyle = b.solid; ctx.fillRect(0, 0, W, H); return;
+                }
+                if (b.mode === 'image' && bgImg) {
+                    const key = W + 'x' + H;
+                    let c = bgCache.get(key);
+                    if (!c) {
+                        c = document.createElement('canvas');
+                        c.width = W; c.height = H;
+                        const cx = c.getContext('2d');
+                        cx.imageSmoothingQuality = 'high';
+                        const s = Math.max(W / bgImg.naturalWidth, H / bgImg.naturalHeight);
+                        const w = bgImg.naturalWidth * s, hh = bgImg.naturalHeight * s;
+                        cx.drawImage(bgImg, (W - w) / 2, (H - hh) / 2, w, hh);
+                        bgCache.set(key, c);
+                    }
+                    ctx.drawImage(c, 0, 0);
+                    if (b.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${b.dim / 100})`; ctx.fillRect(0, 0, W, H); }
+                    return;
+                }
+                // gradient (also fallback when image mode has no image yet)
+                const a = ((b.angle % 360) * Math.PI) / 180;
+                const sx = Math.sin(a), sy = -Math.cos(a);
+                const len = Math.abs(W * sx) + Math.abs(H * sy);
+                const cx = W / 2, cy = H / 2;
+                const g = ctx.createLinearGradient(cx - (sx * len) / 2, cy - (sy * len) / 2, cx + (sx * len) / 2, cy + (sy * len) / 2);
+                g.addColorStop(0, b.c1);
+                if (b.use3) g.addColorStop(0.5, b.c3);
+                g.addColorStop(1, b.c2);
+                ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+            }
+
+            function mediaRect(W, H) {
+                const m = state.media;
+                const x = (W * m.margin) / 100;
+                return { x, y: (H * m.top) / 100, w: W - 2 * x, h: (H * m.height) / 100, radius: (W * m.radius) / 100 };
+            }
+
+            /*
+             * Draws `src` (image / canvas / video) into the rect (dx,dy,dw,dh):
+             *   1) rotate the source by `rot` (clockwise degrees)
+             *   2) take the `crop` region (normalized 0..1 in the ROTATED image, or null = everything)
+             *   3) fit it into the rect (cover / contain) with an extra `zoom`
+             */
+            function drawMedia(ctx, src, sw, sh, rot, crop, dx, dy, dw, dh, fit, zoom, alpha, radius) {
+                if (!sw || !sh) return;
+                rot = normRot(rot);
+                const [rw, rh] = rotDims(sw, sh, rot);
+                const cx = crop ? crop.x * rw : 0, cy = crop ? crop.y * rh : 0;
+                const cw = crop ? crop.w * rw : rw, ch = crop ? crop.h * rh : rh;
+                if (cw <= 0 || ch <= 0) return;
+                const base = fit === 'contain' ? Math.min(dw / cw, dh / ch) : Math.max(dw / cw, dh / ch);
+                const scale = base * zoom;
+                ctx.save();
+                ctx.beginPath();
+                if (radius > 0 && ctx.roundRect) ctx.roundRect(dx, dy, dw, dh, radius); else ctx.rect(dx, dy, dw, dh);
+                ctx.clip();
+                ctx.globalAlpha = alpha;
+                ctx.translate(dx + dw / 2, dy + dh / 2);
+                ctx.scale(scale, scale);
+                ctx.translate(-(cx + cw / 2 - rw / 2), -(cy + ch / 2 - rh / 2));
+                ctx.beginPath();
+                ctx.rect(cx - rw / 2, cy - rh / 2, cw, ch);   // keep only the crop region visible
+                ctx.clip();
+                ctx.rotate((rot * Math.PI) / 180);
+                ctx.drawImage(src, -sw / 2, -sh / 2, sw, sh);
+                ctx.restore();
+            }
+
+            function drawTexts(ctx, W, H) {
+                const stack = FONT_STACKS[state.font] || FONT_STACKS[DEFAULT_FONT];
+                ctx.save();
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.font = `normal ${height * 0.03}px sans-serif`;
-                ctx.fillText("|| Satswaroop Ram ||", width / 2, height * 0.05);
-                ctx.font = `bold ${height * 0.04}px sans-serif`;
-                ctx.fillText("Directed by Ramdwara", width / 2, height * 0.12);
-                ctx.fillText("(Jagatpal) Jalgaon,", width / 2, height * 0.18);
-                ctx.fillText("Maharashtra", width / 2, height * 0.24);
-                ctx.font = `bold ${height * 0.03}px sans-serif`;
-                ctx.fillText("CHANT RAM NAAM,", width / 2, height * 0.75);
-                ctx.fillText("ENLIGHTEN YOUR FUTURE", width / 2, height * 0.81);
-                ctx.font = `bold ${height * 0.025}px sans-serif`;
-                ctx.fillText(`Ramdwara Branch : ${branch}`, width / 2, height * 0.90);
-                ctx.fillText(`Satsang Place : ${satsang}`, width / 2, height * 0.95);
-            }
-
-            function updateTemplatePreview() {
-                const rect = templatePreviewCanvas.getBoundingClientRect();
-                templatePreviewCanvas.width = rect.width * 2;
-                templatePreviewCanvas.height = rect.height * 2;
-                const { width, height } = templatePreviewCanvas;
-                drawTemplateText(templatePreviewCtx, width, height, branchText.value, satsangPlaceText.value, templateBgColor.value);
-                templatePreviewCtx.fillStyle = 'rgba(0,0,0,0.1)';
-                templatePreviewCtx.fillRect(0, height * 0.32, width, height * 0.36);
-                templatePreviewCtx.fillStyle = '#1f2937';
-                templatePreviewCtx.font = `normal ${height * 0.03}px sans-serif`;
-                templatePreviewCtx.fillText("Image appears here", width / 2, height * 0.5);
-            }
-
-            [branchText, satsangPlaceText, templateBgColor].forEach(el => el.addEventListener('input', updateTemplatePreview));
-            setTimeout(updateTemplatePreview, 100);
-
-            function makeVideoElement(source) {
-                const v = document.createElement('video');
-                v.muted = true;
-                v.playsInline = true;
-                v.preload = 'auto';
-                v.crossOrigin = 'anonymous';
-                v.src = (source instanceof File) ? URL.createObjectURL(source) : source;
-                return v;
-            }
-
-            // --- CROP LOGIC ---
-            function openCropModal(index) {
-                currentCropIndex = index;
-                const media = imageState[index];
-                cropModal.classList.add('flex');
-                const isVideo = media.type === 'video';
-
-                // Set modal title
-                document.getElementById('cropModalTitle').textContent = isVideo ? 'Crop & Trim Video' : 'Crop Image';
-
-                // Hide any existing cropper
-                if (cropperInstance) cropperInstance.destroy();
-                cropperInstance = null;
-
-                // Show the image frame (poster for video)
-                imageToCrop.src = isVideo ? media.posterSrc : media.originalSrc;
-
-                // Handle trim controls
-                const trimControls = document.getElementById('trimControls');
-                const trimStart = document.getElementById('trimStart');
-                const trimEnd = document.getElementById('trimEnd');
-                const trimStartLabel = document.getElementById('trimStartLabel');
-                const trimEndLabel = document.getElementById('trimEndLabel');
-
-                if (isVideo) {
-                    trimControls.classList.remove('hidden');
-
-                    // Create a temp video to get duration
-                    const tempVid = document.createElement('video');
-                    tempVid.src = media.originalSrc;
-                    tempVid.addEventListener('loadedmetadata', () => {
-                        const dur = tempVid.duration;
-                        trimStart.max = dur;
-                        trimEnd.max = dur;
-                        const start = media.trim.start || 0;
-                        const end = media.trim.end || dur;
-                        trimStart.value = start;
-                        trimEnd.value = end;
-                        trimStartLabel.textContent = `${start.toFixed(1)}s`;
-                        trimEndLabel.textContent = `${end.toFixed(1)}s`;
-                    });
-
-                    // Update label dynamically
-                    trimStart.oninput = () => {
-                        if (Number(trimStart.value) >= Number(trimEnd.value) - 0.2)
-                            trimStart.value = Number(trimEnd.value) - 0.2;
-                        trimStartLabel.textContent = `${Number(trimStart.value).toFixed(1)}s`;
-                    };
-                    trimEnd.oninput = () => {
-                        if (Number(trimEnd.value) <= Number(trimStart.value) + 0.2)
-                            trimEnd.value = Number(trimStart.value) + 0.2;
-                        trimEndLabel.textContent = `${Number(trimEnd.value).toFixed(1)}s`;
-                    };
-                } else {
-                    trimControls.classList.add('hidden');
+                if (state.shadow) {
+                    ctx.shadowColor = 'rgba(0,0,0,.45)';
+                    ctx.shadowBlur = H * 0.006;
+                    ctx.shadowOffsetX = 0;
+                    ctx.shadowOffsetY = H * 0.002;
                 }
-
-                setTimeout(() => {
-                    const cropperOptions = {
-                        aspectRatio: NaN,
-                        viewMode: 1,
-                        background: false,
-                        data: media.cropData || undefined
-                    };
-                    cropperInstance = new Cropper(imageToCrop, cropperOptions);
-                }, 100);
-            }
-
-            function closeCropModal() {
-                if (cropperInstance) cropperInstance.destroy();
-                cropperInstance = null;
-                cropModal.classList.remove('flex');
-            }
-
-            cancelCropBtn.addEventListener('click', closeCropModal);
-
-            saveCropBtn.addEventListener('click', () => {
-                if (imageState[currentCropIndex].type === 'video') {
-                    const trimStart = Number(document.getElementById('trimStart').value);
-                    const trimEnd = Number(document.getElementById('trimEnd').value);
-                    imageState[currentCropIndex].trim = { start: trimStart, end: trimEnd };
+                for (const L of state.layers) {
+                    if (L.visible === false) continue;
+                    const str = [L.prefix, L.text].map((s) => (s || '').trim()).filter(Boolean).join(' ');
+                    if (!str) continue;
+                    let size = H * (L.size / 100);
+                    const weight = L.bold ? '700' : '400';
+                    ctx.font = `${weight} ${size}px ${stack}`;
+                    const maxW = W * 0.94;
+                    const w = ctx.measureText(str).width;
+                    if (w > maxW) { size *= maxW / w; ctx.font = `${weight} ${size}px ${stack}`; }
+                    ctx.fillStyle = L.color || '#1f2937';
+                    ctx.fillText(str, W / 2, H * (L.y / 100));
                 }
+                ctx.restore();
+            }
 
-                if (!cropperInstance || currentCropIndex < 0) return;
-
-                // Save the current crop box data for later.
-                imageState[currentCropIndex].cropData = cropperInstance.getData(true);
-
-                const canvas = cropperInstance.getCroppedCanvas({ imageSmoothingQuality: 'high' });
-                const croppedSrc = canvas.toDataURL('image/jpeg', 0.9);
-
-                // Update state and thumbnail
-                imageState[currentCropIndex].croppedSrc = croppedSrc;
-                const thumbImg = document.querySelector(`[data-index='${currentCropIndex}'] img`);
-                if (thumbImg) thumbImg.src = croppedSrc;
-
-                closeCropModal();
-            });
-
-            // --- FOLDER INPUT LOGIC ---
-            folderInput.addEventListener('change', async (e) => {
-                const files = Array.from(e.target.files)
-                    .filter(f => f.type.startsWith('image/') || f.type.startsWith('video/'))
-                    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-
-                if (files.length === 0) {
-                    imageReviewContainer.classList.add('hidden');
+            /* ---------- live preview (small canvas + big popup) ---------- */
+            const pv = $('previewCanvas');
+            const pctx = pv.getContext('2d');
+            const big = $('bigCanvas');
+            const bctx = big.getContext('2d');
+            const bigOpen = () => !$('bigModal').classList.contains('hidden');
+            let previewQueued = false;
+            function schedulePreview() {
+                if (previewQueued) return;
+                previewQueued = true;
+                requestAnimationFrame(() => { previewQueued = false; if (!exporting) renderPreview(); });
+            }
+            function renderPreviewTo(ctx, W, H) {
+                const it = items[previewIdx] || items[0];
+                if (it && it.thumb && it.type === 'video' && state.media.videoLayout === 'full') {
+                    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+                    drawMedia(ctx, it.thumb, it.thumb.width, it.thumb.height, 0, null, 0, 0, W, H, 'cover', 1, 1, 0);
                     return;
                 }
+                drawBackground(ctx, W, H);
+                const r = mediaRect(W, H);
+                if (it && it.thumb) {
+                    drawMedia(ctx, it.thumb, it.thumb.width, it.thumb.height, 0, null, r.x, r.y, r.w, r.h, state.media.fit, 1, 1, r.radius);
+                } else {
+                    ctx.save();
+                    ctx.beginPath();
+                    if (r.radius > 0 && ctx.roundRect) ctx.roundRect(r.x, r.y, r.w, r.h, r.radius); else ctx.rect(r.x, r.y, r.w, r.h);
+                    ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill();
+                    ctx.clip();
+                    ctx.fillStyle = 'rgba(0,0,0,.55)';
+                    ctx.font = `400 ${H * 0.03}px sans-serif`;
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText('Photo / Video here', W / 2, r.y + r.h / 2);
+                    ctx.restore();
+                }
+                drawTexts(ctx, W, H);
+            }
+            function renderPreview() {
+                renderPreviewTo(pctx, pv.width, pv.height);
+                if (bigOpen()) renderPreviewTo(bctx, big.width, big.height);
+            }
 
-                updateStatus(`Reading ${files.length} images...`);
-                imageState = await Promise.all(files.map(file => new Promise(resolve => {
-                    const type = file.type.startsWith('video/') ? 'video' : 'image';
-                    const reader = new FileReader();
+            /* ---------- fonts ---------- */
+            async function ensureFont() {
+                if (state.font === 'system' || !document.fonts) return;
+                const stack = FONT_STACKS[state.font] || FONT_STACKS[DEFAULT_FONT];
+                const sample = state.layers.map((l) => (l.prefix || '') + ' ' + l.text).join(' ') + ' राम';
+                try {
+                    await Promise.all([
+                        document.fonts.load(`400 40px ${stack}`, sample),
+                        document.fonts.load(`700 40px ${stack}`, sample),
+                    ]);
+                } catch (e) { /* ignore */ }
+            }
+            const scheduleFont = debounce(async () => { await ensureFont(); schedulePreview(); }, 250);
 
-                    reader.onload = async (event) => {
-                        const src = event.target.result;
-                        if (type === 'video') {
-                            // extract a poster frame to use as thumbnail and crop reference
-                            const video = document.createElement('video');
-                            video.src = src;
-                            video.muted = true;
-                            video.playsInline = true;
-                            await video.play().catch(() => { });
-                            const canvas = document.createElement('canvas');
-                            canvas.width = video.videoWidth;
-                            canvas.height = video.videoHeight;
-                            const ctx = canvas.getContext('2d');
-                            ctx.drawImage(video, 0, 0);
-                            const poster = canvas.toDataURL('image/jpeg');
-                            video.pause();
-                            resolve({ file, type, originalSrc: src, croppedSrc: src, posterSrc: poster, cropData: null });
+            /* =====================================================================
+             *  BINDINGS for simple controls ([data-bind])
+             * ===================================================================== */
+            const bindings = [];
+            function refreshVals() {
+                document.querySelectorAll('[data-val]').forEach((s) => {
+                    const v = getPath(state, s.dataset.val);
+                    s.textContent = (v == null ? '' : v) + (s.dataset.unit || '');
+                });
+            }
+            function updateVisibility() {
+                const m = state.bg.mode;
+                $('bgGradient').classList.toggle('hidden', m !== 'gradient');
+                $('bgSolidBox').classList.toggle('hidden', m !== 'solid');
+                $('bgImageBox').classList.toggle('hidden', m !== 'image');
+                $('zoomAmtWrap').classList.toggle('hidden', !state.media.zoom);
+            }
+            function onChange(path) {
+                updateVisibility();
+                refreshVals();
+                scheduleSave();
+                schedulePreview();
+                updateInfo();
+                if (path === 'font') scheduleFont();
+            }
+            function initBindings() {
+                document.querySelectorAll('[data-bind]').forEach((el) => {
+                    const path = el.dataset.bind;
+                    const type = el.type === 'checkbox' ? 'bool' : (el.type === 'range' || el.type === 'number') ? 'num' : 'str';
+                    const apply = () => {
+                        const v = getPath(state, path);
+                        if (type === 'bool') el.checked = !!v; else el.value = v;
+                    };
+                    apply();
+                    bindings.push(apply);
+                    el.addEventListener(el.tagName === 'SELECT' || type === 'bool' ? 'change' : 'input', () => {
+                        let v = type === 'bool' ? el.checked : type === 'num' ? parseFloat(el.value) : el.value;
+                        if (type === 'num' && Number.isNaN(v)) return;
+                        setPath(state, path, v);
+                        onChange(path);
+                    });
+                });
+                refreshVals();
+            }
+            const syncAll = () => { bindings.forEach((f) => f()); refreshVals(); updateVisibility(); };
+
+            /* =====================================================================
+             *  TEXT LAYERS UI
+             * ===================================================================== */
+            function renderLayers() {
+                const box = $('layers');
+                box.replaceChildren();
+                state.layers.forEach((L, i) => {
+                    const upd = () => { scheduleSave(); schedulePreview(); };
+                    const hasPrefix = typeof L.prefix === 'string';
+
+                    const vis = h('input', { type: 'checkbox', checked: L.visible !== false, class: 'h-6 w-6 shrink-0', title: 'Show / hide', onchange: (e) => { L.visible = e.target.checked; upd(); } });
+                    const textIn = h('input', { type: 'text', class: 'inp', placeholder: L.placeholder || 'Enter text', value: L.text || '', oninput: (e) => { L.text = e.target.value; upd(); scheduleFont(); } });
+                    const prefixIn = hasPrefix ? h('input', { type: 'text', class: 'inp', placeholder: 'Label', value: L.prefix, oninput: (e) => { L.prefix = e.target.value; upd(); scheduleFont(); } }) : null;
+                    const del = h('button', { class: 'btn btn-ghost !px-3', title: 'Remove', onclick: () => { state.layers.splice(i, 1); renderLayers(); upd(); } }, '✕');
+
+                    const sizeVal = h('span', {}, Number(L.size).toFixed(1) + '%');
+                    const yVal = h('span', {}, Number(L.y).toFixed(1) + '%');
+                    const colorIn = h('input', { type: 'color', value: L.color || '#1f2937', oninput: (e) => { L.color = e.target.value; upd(); } });
+                    const boldIn = h('input', { type: 'checkbox', checked: !!L.bold, class: 'h-5 w-5', onchange: (e) => { L.bold = e.target.checked; upd(); } });
+                    const sizeIn = h('input', { type: 'range', min: 0.8, max: 10, step: 0.1, value: L.size, oninput: (e) => { L.size = parseFloat(e.target.value); sizeVal.textContent = L.size.toFixed(1) + '%'; upd(); } });
+                    const yIn = h('input', { type: 'range', min: 0, max: 100, step: 0.5, value: L.y, oninput: (e) => { L.y = parseFloat(e.target.value); yVal.textContent = L.y.toFixed(1) + '%'; upd(); } });
+
+                    box.append(
+                        h('div', { class: 'rounded-xl border border-slate-200 bg-slate-50 p-2' },
+                            h('div', { class: 'flex items-center gap-2' },
+                                vis,
+                                hasPrefix
+                                    ? h('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1 min-w-0' }, prefixIn, textIn)
+                                    : h('div', { class: 'flex-1 min-w-0' }, textIn),
+                                del),
+                            h('details', { class: 'mt-1' },
+                                h('summary', { class: 'text-xs text-blue-600 cursor-pointer select-none py-2' }, '⚙ Style (size, position, color)'),
+                                h('div', { class: 'grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 pt-1' },
+                                    h('div', {}, h('label', { class: 'lbl' }, 'Color'), colorIn),
+                                    h('label', { class: 'flex items-center gap-2 text-sm min-[420px]:mt-5' }, boldIn, 'Bold'),
+                                    h('div', {}, h('label', { class: 'lbl' }, 'Size ', sizeVal), sizeIn),
+                                    h('div', {}, h('label', { class: 'lbl' }, 'Vertical position ', yVal), yIn)))
+                        )
+                    );
+                });
+            }
+
+            $('addLayerBtn').addEventListener('click', () => {
+                const last = state.layers[state.layers.length - 1];
+                state.layers.push({ text: 'New line', y: 50, size: 3.5, bold: true, color: (last && last.color) || '#1f2937', visible: true });
+                renderLayers(); scheduleSave(); schedulePreview();
+            });
+            $('resetTextBtn').addEventListener('click', () => {
+                state.layers = defaultLayers();
+                renderLayers(); scheduleSave(); schedulePreview();
+            });
+            $('allTextColor').addEventListener('input', (e) => {
+                state.layers.forEach((l) => { l.color = e.target.value; });
+                renderLayers(); scheduleSave(); schedulePreview();
+            });
+            $('resetFrameBtn').addEventListener('click', () => {
+                state.media = defaultMedia();
+                syncAll(); scheduleSave(); schedulePreview(); updateInfo();
+            });
+            $('resetAllBtn').addEventListener('click', () => {
+                if (!confirm('Reset all settings to their defaults? (Your gallery photos/videos will be kept.)')) return;
+                state = defaultState();
+                saveNow(); syncAll(); renderLayers(); updateInfo(); ensureFont().then(schedulePreview); schedulePreview();
+            });
+
+            /* ---------- gradient presets ---------- */
+            function renderPresets() {
+                const box = $('gradPresets');
+                GRADIENT_PRESETS.forEach((p) => {
+                    box.append(h('button', {
+                        class: 'h-11 w-11 rounded-lg border border-slate-300 shadow-sm', title: p.name, 'aria-label': p.name,
+                        style: `background:linear-gradient(${p.angle}deg, ${p.c1}, ${p.c3}, ${p.c2})`,
+                        onclick: () => {
+                            Object.assign(state.bg, { mode: 'gradient', c1: p.c1, c2: p.c2, c3: p.c3, use3: true, angle: p.angle });
+                            syncAll(); scheduleSave(); schedulePreview();
+                        },
+                    }));
+                });
+            }
+
+            /* ---------- background image ---------- */
+            $('bgFile').addEventListener('change', async (e) => {
+                const f = e.target.files[0];
+                if (!f) return;
+                const url = URL.createObjectURL(f);
+                try {
+                    const img = await loadImage(url);
+                    if (bgURL) URL.revokeObjectURL(bgURL);
+                    bgImg = img; bgURL = url; bgCache.clear();
+                    state.bg.mode = 'image';
+                    syncAll(); scheduleSave();
+                } catch (err) {
+                    URL.revokeObjectURL(url);
+                    notes = []; note('The background image could not be loaded.'); setStatus('Background image error.', 'err');
+                }
+                schedulePreview();
+            });
+
+            /* =====================================================================
+             *  MEDIA LOADERS
+             * ===================================================================== */
+            function loadImage(url) {
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.onload = () => resolve(img);
+                    img.onerror = () => reject(new Error('Image failed to load'));
+                    img.src = url;
+                });
+            }
+            function loadVideoEl(url, timeout = 20000) {
+                return new Promise((resolve, reject) => {
+                    const v = document.createElement('video');
+                    v.muted = true; v.playsInline = true; v.preload = 'auto';
+                    v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+                    const timer = setTimeout(() => reject(new Error('Video load timeout')), timeout);
+                    v.onloadedmetadata = () => { clearTimeout(timer); resolve(v); };
+                    v.onerror = () => { clearTimeout(timer); reject(new Error('Video failed to load')); };
+                    v.src = url; v.load();
+                });
+            }
+            function releaseVideo(v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* ignore */ } }
+            function seekVideo(v, t) {
+                return new Promise((resolve) => {
+                    t = Math.max(0, t);
+                    if (v.readyState >= 2 && Math.abs(v.currentTime - t) < 0.0005) return resolve();
+                    let done = false;
+                    const fin = () => { if (done) return; done = true; clearTimeout(timer); v.removeEventListener('seeked', fin); resolve(); };
+                    const timer = setTimeout(fin, 3000);
+                    v.addEventListener('seeked', fin);
+                    v.currentTime = t;
+                });
+            }
+
+            // thumbnail = rotated + cropped content, max 480px
+            function makeThumbFrom(src, sw, sh, rot, crop) {
+                const [rw, rh] = rotDims(sw, sh, rot);
+                const cw = crop ? crop.w * rw : rw, ch = crop ? crop.h * rh : rh;
+                const s = Math.min(1, 480 / Math.max(cw, ch));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(cw * s)); c.height = Math.max(1, Math.round(ch * s));
+                const x = c.getContext('2d');
+                x.imageSmoothingQuality = 'high';
+                drawMedia(x, src, sw, sh, rot, crop, 0, 0, c.width, c.height, 'cover', 1, 1, 0);
+                return c;
+            }
+
+            // (Re)builds thumbnail + metadata of a gallery item (applies rotation, crop, trim start).
+            async function buildThumb(it) {
+                if (it.type === 'image') {
+                    const img = await loadImage(it.url);
+                    it.w = img.naturalWidth; it.h = img.naturalHeight;
+                    it.thumb = makeThumbFrom(img, it.w, it.h, it.rotate, it.crop);
+                    img.removeAttribute('src');
+                } else {
+                    const v = await loadVideoEl(it.url);
+                    try {
+                        if (!isFinite(v.duration) || v.duration <= 0 || !v.videoWidth) throw new Error('Could not read the video');
+                        it.duration = v.duration; it.w = v.videoWidth; it.h = v.videoHeight;
+                        await seekVideo(v, Math.min((it.trim ? it.trim.start : 0) + 0.05, Math.max(0, v.duration - 0.1)));
+                        it.thumb = makeThumbFrom(v, it.w, it.h, it.rotate, it.crop);
+                    } finally { releaseVideo(v); }
+                }
+                it.thumbURL = it.thumb.toDataURL('image/jpeg', 0.8);
+            }
+
+            /* =====================================================================
+             *  GALLERY
+             * ===================================================================== */
+            const naturalCompare = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+            const effDur = (it) => it.type === 'video'
+                ? (it.trim ? it.trim.end - it.trim.start : it.duration)
+                : (it.imgDur || Math.max(0.5, Number(state.secPer) || 5));
+
+            function updateInfo() {
+                if (!items.length) { $('mediaInfo').textContent = 'No media selected.'; return; }
+                const total = items.reduce((s, it) => s + effDur(it), 0);
+                const nv = items.filter((i) => i.type === 'video').length;
+                const np = items.length - nv;
+                $('mediaInfo').textContent = `${items.length} ${items.length === 1 ? 'item' : 'items'} (${np} ${np === 1 ? 'photo' : 'photos'}, ${nv} ${nv === 1 ? 'video' : 'videos'}) · reel ≈ ${fmtDur(total)} (excluding intro/outro)`;
+            }
+
+            // quick rotate from the tile: rotate the thumbnail itself + transform the crop (no reload needed)
+            function quickRotate(it, dir) {
+                it.rotate = normRot((it.rotate || 0) + dir * 90);
+                if (it.crop) it.crop = rotateCrop(it.crop, dir);
+                it.thumb = rotateCanvas(it.thumb, dir * 90);
+                it.thumbURL = it.thumb.toDataURL('image/jpeg', 0.8);
+                renderGrid(); schedulePreview();
+            }
+
+            function renderGrid() {
+                const grid = $('grid');
+                grid.replaceChildren();
+                if (previewIdx >= items.length) previewIdx = Math.max(0, items.length - 1);
+                items.forEach((it, i) => {
+                    const edited = !!(it.crop || it.trim || it.imgDur || it.rotate);
+                    const tb = (label, title, fn) => h('button', { class: 'tilebtn', title, 'aria-label': title, onclick: (e) => { e.stopPropagation(); fn(); } }, label);
+                    grid.append(
+                        h('div', { class: 'rounded-xl bg-white border border-slate-200 overflow-hidden ' + (i === previewIdx ? 'ring-2 ring-blue-500' : '') },
+                            h('div', { class: 'relative aspect-square bg-slate-200' },
+                                h('img', { src: it.thumbURL, alt: '', class: 'w-full h-full object-cover cursor-pointer', onclick: () => { previewIdx = i; renderGrid(); schedulePreview(); } }),
+                                h('span', { class: 'absolute top-1 left-1 text-[11px] bg-black/60 text-white rounded px-1.5 py-0.5' }, String(i + 1)),
+                                h('button', { class: 'absolute top-1 right-1 h-8 w-8 rounded-full bg-black/60 text-white text-sm', title: 'Remove', 'aria-label': 'Remove', onclick: () => removeItem(i) }, '✕'),
+                                h('span', { class: 'absolute bottom-1 left-1 text-[11px] bg-black/60 text-white rounded px-1.5 py-0.5' }, (it.type === 'video' ? '🎬 ' : '') + fmtDur(effDur(it))),
+                                edited ? h('span', { class: 'absolute bottom-1 right-1 text-[10px] bg-yellow-400 text-black rounded px-1.5 py-0.5' }, 'edited') : null),
+                            h('div', { class: 'grid grid-cols-4 border-t border-slate-200' },
+                                tb('◀', 'Move earlier', () => moveItem(i, -1)),
+                                tb('⟳', 'Rotate right', () => quickRotate(it, 1)),
+                                tb('✂', 'Edit: crop, rotate, trim', () => openEditor(i)),
+                                tb('▶', 'Move later', () => moveItem(i, 1))))
+                    );
+                });
+                updateInfo();
+            }
+
+            function moveItem(i, d) {
+                const j = i + d;
+                if (j < 0 || j >= items.length) return;
+                [items[i], items[j]] = [items[j], items[i]];
+                if (previewIdx === i) previewIdx = j; else if (previewIdx === j) previewIdx = i;
+                renderGrid();
+            }
+            function removeItem(i) {
+                URL.revokeObjectURL(items[i].url);
+                items.splice(i, 1);
+                renderGrid(); schedulePreview();
+            }
+
+            async function addFiles(fileList, sort) {
+                const files = [...fileList].filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
+                if (sort) files.sort(naturalCompare);
+                if (!files.length) { notes = []; setStatus('No photos or videos found.', 'err'); return; }
+                notes = [];
+                let done = 0;
+                const failed = [];
+                for (const file of files) {
+                    setStatus(`Loading media… ${done + 1}/${files.length}`);
+                    const it = {
+                        id: ++itemSeq, file, name: file.name, url: URL.createObjectURL(file),
+                        type: file.type.startsWith('video/') ? 'video' : 'image',
+                        rotate: 0, crop: null, trim: null, imgDur: null, thumb: null, thumbURL: '',
+                    };
+                    try { await buildThumb(it); items.push(it); } catch (e) { URL.revokeObjectURL(it.url); failed.push(file.name); }
+                    done++;
+                    if (done % 4 === 0) { renderGrid(); schedulePreview(); }
+                }
+                renderGrid(); schedulePreview();
+                if (failed.length) note(`These files could not be read: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}`);
+                setStatus(`${items.length} ${items.length === 1 ? 'item is' : 'items are'} ready. Now edit the text/background or create the MP4.`, failed.length ? undefined : 'ok');
+            }
+
+            $('mediaInput').addEventListener('change', async (e) => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f, false); });
+            $('folderInput').addEventListener('change', async (e) => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f, true); });
+            $('sortBtn').addEventListener('click', () => { items.sort(naturalCompare); renderGrid(); schedulePreview(); });
+            $('clearBtn').addEventListener('click', () => {
+                if (!items.length || !confirm('Remove all photos and videos?')) return;
+                items.forEach((it) => URL.revokeObjectURL(it.url));
+                items = []; previewIdx = 0; renderGrid(); schedulePreview();
+            });
+
+            /* =====================================================================
+             *  EDITOR  (rotate · crop · visual video trim)
+             * ===================================================================== */
+            const cropImg = $('cropImg');
+            let cropper = null, ed = null, edToken = 0, edImgURL = null;
+
+            function showModal(id, on) {
+                const m = $(id);
+                m.classList.toggle('hidden', !on);
+                m.classList.toggle('flex', on);
+                const anyOpen = ['editModal', 'watchModal', 'bigModal'].some((x) => !$(x).classList.contains('hidden'));
+                document.body.style.overflow = anyOpen ? 'hidden' : '';
+            }
+
+            function frameRatio(it) {
+                if (it.type === 'video' && state.media.videoLayout === 'full') return 9 / 16;
+                const r = mediaRect(1080, 1920);
+                return r.w / r.h;
+            }
+
+            function destroyCropper() {
+                if (cropper) { try { cropper.destroy(); } catch (e) { /* ignore */ } cropper = null; }
+            }
+
+            // read the crop box back into ed.crop (normalized) – only if the user touched it
+            function syncCrop() {
+                if (!ed || !cropper || !ed.touched) return;
+                const nw = cropImg.naturalWidth, nh = cropImg.naturalHeight;
+                if (!nw || !nh) return;
+                const d = cropper.getData();
+                ed.crop = { x: clamp(d.x / nw, 0, 1), y: clamp(d.y / nh, 0, 1), w: clamp(d.width / nw, 0.01, 1), h: clamp(d.height / nh, 0.01, 1) };
+            }
+
+            // ed.base = unrotated, downscaled copy of the image / current video frame
+            async function buildBase() {
+                const it = ed.it, MAX = 1600;
+                let src, sw, sh, img = null;
+                if (ed.isVideo) {
+                    await seekVideo(ed.video, ed.head);
+                    src = ed.video; sw = src.videoWidth; sh = src.videoHeight;
+                } else {
+                    img = await loadImage(it.url);
+                    src = img; sw = img.naturalWidth; sh = img.naturalHeight;
+                }
+                if (!ed) return;
+                const s = Math.min(1, MAX / Math.max(sw, sh));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(sw * s)); c.height = Math.max(1, Math.round(sh * s));
+                const x = c.getContext('2d');
+                x.imageSmoothingQuality = 'high';
+                x.drawImage(src, 0, 0, c.width, c.height);
+                if (img) img.removeAttribute('src');
+                ed.base = c;
+                ed.baseTime = ed.head;
+            }
+
+            async function showCropImage() {
+                const tk = ed.token;
+                const rc = rotateCanvas(ed.base, ed.rot);
+                const blob = await new Promise((r) => rc.toBlob(r, 'image/jpeg', 0.9));
+                if (!ed || ed.token !== tk) return;
+                const url = URL.createObjectURL(blob);
+                if (edImgURL) URL.revokeObjectURL(edImgURL);
+                edImgURL = url;
+                destroyCropper();
+                await new Promise((res) => { cropImg.onload = res; cropImg.src = url; });
+                if (!ed || ed.token !== tk) return;
+                const nw = cropImg.naturalWidth, nh = cropImg.naturalHeight;
+                const c = ed.crop;
+                ed.touched = false;
+                cropper = new Cropper(cropImg, {
+                    viewMode: 1, background: false, autoCropArea: 0.9, checkOrientation: false,
+                    aspectRatio: c ? NaN : frameRatio(ed.it),
+                    data: c ? { x: c.x * nw, y: c.y * nh, width: c.w * nw, height: c.h * nh } : undefined,
+                    cropend() { if (ed) ed.touched = true; },
+                });
+            }
+
+            function buildAspectButtons(it) {
+                const box = $('aspectBtns');
+                box.replaceChildren();
+                const opts = [['Free', NaN], ['Frame', frameRatio(it)], ['9:16', 9 / 16], ['1:1', 1], ['4:5', 4 / 5], ['16:9', 16 / 9]];
+                opts.forEach(([label, r]) => box.append(h('button', {
+                    class: 'btn btn-ghost btn-sm',
+                    onclick: () => { if (cropper) { cropper.setAspectRatio(r); if (ed) ed.touched = true; } },
+                }, label)));
+            }
+
+            function setTab(tab) {
+                ed.tab = tab;
+                $('panelCrop').classList.toggle('hidden', tab !== 'crop');
+                $('panelTrim').classList.toggle('hidden', tab !== 'trim');
+                document.querySelectorAll('#editTabs .tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+            }
+
+            async function switchTab(tab) {
+                if (!ed || !ed.isVideo || ed.tab === tab) return;
+                const tk = ed.token;
+                if (tab === 'trim') {
+                    syncCrop();
+                    destroyCropper();
+                    setTab('trim');
+                    drawTrimCanvas(); updateTrimUI();
+                    if (!ed.stripBuilt) { ed.stripBuilt = true; buildStrip(tk); }
+                } else {
+                    pausePlay();
+                    setTab('crop');
+                    if (ed.baseTime !== ed.head) {
+                        await buildBase();
+                        if (!ed || ed.token !== tk) return;
+                    }
+                    await showCropImage();
+                }
+            }
+
+            async function openEditor(i) {
+                const it = items[i];
+                const tk = ++edToken;
+                ed = {
+                    it, token: tk, isVideo: it.type === 'video', rot: normRot(it.rotate || 0),
+                    crop: it.crop ? { ...it.crop } : null, touched: false, tab: 'crop', base: null, baseTime: -1,
+                    video: null, dur: it.duration || 0, start: 0, end: 0, head: 0, muted: true,
+                    playing: false, raf: 0, frames: [], tileCvs: [], stripBuilt: false,
+                };
+                $('editTitle').textContent = ed.isVideo ? 'Edit video' : 'Edit photo';
+                $('editTabs').classList.toggle('hidden', !ed.isVideo);
+                $('durBox').classList.toggle('hidden', ed.isVideo);
+                $('cropHint').textContent = ed.isVideo
+                    ? 'Drag the box to choose which part is shown. The frame at the playhead (Trim tab) is used here.'
+                    : 'Drag the box to choose which part is shown.';
+                $('rotInfo').textContent = ed.rot ? `Rotated ${ed.rot}°` : '';
+                $('tSound').textContent = '🔇';
+                $('tPlay').textContent = '▶ Play';
+                $('stripTiles').replaceChildren();
+                if (!ed.isVideo) $('editDur').value = it.imgDur || '';
+                buildAspectButtons(it);
+                setTab('crop');
+                showModal('editModal', true);
+                try {
+                    if (ed.isVideo) {
+                        const vid = await loadVideoEl(it.url);
+                        if (!ed || ed.token !== tk) { releaseVideo(vid); return; }
+                        ed.video = vid;
+                        ed.video.muted = true;
+                        ed.dur = ed.video.duration;
+                        ed.start = it.trim ? it.trim.start : 0;
+                        ed.end = it.trim ? it.trim.end : ed.dur;
+                        ed.head = ed.start;
+                        ed.video.addEventListener('seeked', () => { if (ed && !ed.playing && ed.tab === 'trim') drawTrimCanvas(); });
+                    }
+                    await buildBase();
+                    if (!ed || ed.token !== tk) return;
+                    await showCropImage();
+                } catch (e) {
+                    console.error(e);
+                    closeEditor();
+                    notes = []; setStatus('Could not open the editor for this file.', 'err');
+                }
+            }
+
+            function closeEditor() {
+                if (ed) { pausePlay(); if (ed.video) releaseVideo(ed.video); }
+                destroyCropper();
+                cropImg.onload = null;
+                if (edImgURL) { URL.revokeObjectURL(edImgURL); edImgURL = null; }
+                edToken++; ed = null;
+                showModal('editModal', false);
+            }
+
+            async function rotateEd(dir) {
+                if (!ed) return;
+                syncCrop();
+                if (ed.crop) ed.crop = rotateCrop(ed.crop, dir);
+                ed.rot = normRot(ed.rot + dir * 90);
+                ed.touched = false;
+                $('rotInfo').textContent = ed.rot ? `Rotated ${ed.rot}°` : '';
+                if (ed.isVideo) { repaintTiles(); if (ed.tab === 'trim') drawTrimCanvas(); }
+                if (ed.tab === 'crop') await showCropImage();
+            }
+
+            /* ---------- visual trim timeline ---------- */
+            function paintTile(c, f) {
+                const x = c.getContext('2d');
+                x.fillStyle = '#1e293b'; x.fillRect(0, 0, c.width, c.height);
+                drawMedia(x, f, f.width, f.height, ed.rot, null, 0, 0, c.width, c.height, 'cover', 1, 1, 0);
+            }
+            function repaintTiles() { ed.tileCvs.forEach((c, i) => ed.frames[i] && paintTile(c, ed.frames[i])); }
+
+            async function buildStrip(tk) {
+                const strip = $('strip'), tiles = $('stripTiles');
+                tiles.replaceChildren(); ed.frames = []; ed.tileCvs = [];
+                const W = strip.clientWidth || 300;
+                const n = clamp(Math.round(W / 56), 5, 16);
+                let sv;
+                try { sv = await loadVideoEl(ed.it.url); } catch (e) { return; }
+                for (let i = 0; i < n; i++) {
+                    if (!ed || ed.token !== tk) { releaseVideo(sv); return; }
+                    const t = Math.max(0, Math.min(ed.dur - 0.05, ((i + 0.5) * ed.dur) / n));
+                    await seekVideo(sv, t);
+                    if (!ed || ed.token !== tk) { releaseVideo(sv); return; }
+                    const s = Math.min(1, 160 / Math.max(sv.videoWidth, sv.videoHeight));
+                    const f = document.createElement('canvas');
+                    f.width = Math.max(1, Math.round(sv.videoWidth * s)); f.height = Math.max(1, Math.round(sv.videoHeight * s));
+                    f.getContext('2d').drawImage(sv, 0, 0, f.width, f.height);
+                    const c = document.createElement('canvas');
+                    c.width = Math.max(8, Math.round((W / n) * 2)); c.height = 112;
+                    c.style.cssText = 'flex:1 1 0;min-width:0;height:100%';
+                    tiles.append(c); ed.frames.push(f); ed.tileCvs.push(c);
+                    paintTile(c, f);
+                }
+                releaseVideo(sv);
+            }
+
+            function drawTrimCanvas() {
+                if (!ed || !ed.video) return;
+                const v = ed.video;
+                if (!v.videoWidth) return;
+                const [rw, rh] = rotDims(v.videoWidth, v.videoHeight, ed.rot);
+                const s = Math.min(1, 640 / Math.max(rw, rh));
+                const c = $('trimCanvas');
+                const w = Math.max(1, Math.round(rw * s)), hh = Math.max(1, Math.round(rh * s));
+                if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
+                const x = c.getContext('2d');
+                x.fillStyle = '#000'; x.fillRect(0, 0, w, hh);
+                drawMedia(x, v, v.videoWidth, v.videoHeight, ed.rot, null, 0, 0, w, hh, 'cover', 1, 1, 0);
+            }
+
+            function updateTrimUI() {
+                if (!ed || !ed.dur) return;
+                const d = ed.dur, pc = (t) => ((t / d) * 100) + '%';
+                $('hStart').style.left = pc(ed.start);
+                $('hEnd').style.left = pc(ed.end);
+                $('shadeL').style.width = pc(ed.start);
+                $('shadeR').style.width = (100 - (ed.end / d) * 100) + '%';
+                $('selBox').style.left = pc(ed.start);
+                $('selBox').style.width = (((ed.end - ed.start) / d) * 100) + '%';
+                $('playhead').style.left = pc(ed.head);
+                $('tTime').textContent = `${fmtT(ed.head)} / ${fmtT(d)}`;
+                $('tSel').textContent = `Keeping ${fmtT(ed.start)} – ${fmtT(ed.end)}  (${(ed.end - ed.start).toFixed(1)} s)`;
+            }
+
+            function seekEd(t) {
+                if (!ed || !ed.video) return;
+                ed.head = clamp(t, 0, Math.max(0, ed.dur - 0.04));
+                ed.video.currentTime = ed.head;
+                updateTrimUI();
+            }
+
+            function pausePlay() {
+                if (!ed) return;
+                if (ed.video && !ed.video.paused) ed.video.pause();
+                ed.playing = false;
+                cancelAnimationFrame(ed.raf);
+                $('tPlay').textContent = '▶ Play';
+            }
+            function playLoop() {
+                if (!ed || !ed.playing) return;
+                const v = ed.video;
+                ed.head = v.currentTime;
+                if (v.currentTime >= ed.end - 0.02 || v.ended) { pausePlay(); seekEd(ed.start); return; }
+                drawTrimCanvas(); updateTrimUI();
+                ed.raf = requestAnimationFrame(playLoop);
+            }
+            function togglePlay() {
+                if (!ed || !ed.video) return;
+                if (ed.playing) { pausePlay(); return; }
+                if (ed.head < ed.start || ed.head >= ed.end - 0.05) { ed.head = ed.start; ed.video.currentTime = ed.start; }
+                ed.video.muted = ed.muted;
+                ed.video.play().then(() => {
+                    if (!ed) return;
+                    ed.playing = true; $('tPlay').textContent = '⏸ Pause'; playLoop();
+                }).catch(() => { /* autoplay blocked */ });
+            }
+
+            // drag handles / playhead on the strip (pointer events work for mouse + touch)
+            (() => {
+                const strip = $('strip');
+                let drag = null;
+                const move = (e) => {
+                    if (!ed || !drag) return;
+                    const r = strip.getBoundingClientRect();
+                    const t = clamp((e.clientX - r.left) / r.width, 0, 1) * ed.dur;
+                    const gap = Math.min(MIN_TRIM, ed.dur);
+                    if (drag === 'start') { ed.start = clamp(t, 0, ed.end - gap); seekEd(ed.start); }
+                    else if (drag === 'end') { ed.end = clamp(t, ed.start + gap, ed.dur); seekEd(Math.max(ed.start, ed.end - 0.05)); }
+                    else seekEd(t);
+                };
+                strip.addEventListener('pointerdown', (e) => {
+                    if (!ed || !ed.isVideo || !ed.dur) return;
+                    pausePlay();
+                    const r = strip.getBoundingClientRect();
+                    const x = e.clientX - r.left;
+                    const xs = (ed.start / ed.dur) * r.width, xe = (ed.end / ed.dur) * r.width;
+                    const ds = Math.abs(x - xs), de = Math.abs(x - xe);
+                    drag = Math.min(ds, de) <= 26 ? (ds <= de ? 'start' : 'end') : 'head';
+                    try { strip.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+                    move(e);
+                    e.preventDefault();
+                });
+                strip.addEventListener('pointermove', move);
+                ['pointerup', 'pointercancel'].forEach((ev) => strip.addEventListener(ev, () => { drag = null; }));
+            })();
+
+            $('tPlay').addEventListener('click', togglePlay);
+            $('tSound').addEventListener('click', () => { if (!ed) return; ed.muted = !ed.muted; if (ed.video) ed.video.muted = ed.muted; $('tSound').textContent = ed.muted ? '🔇' : '🔊'; });
+            $('setStart').addEventListener('click', () => { if (!ed) return; ed.start = clamp(ed.head, 0, ed.end - Math.min(MIN_TRIM, ed.dur)); updateTrimUI(); });
+            $('setEnd').addEventListener('click', () => { if (!ed) return; ed.end = clamp(ed.head, ed.start + Math.min(MIN_TRIM, ed.dur), ed.dur); updateTrimUI(); });
+            $('nudgeBack').addEventListener('click', () => { if (ed) { pausePlay(); seekEd(ed.head - 0.1); } });
+            $('nudgeFwd').addEventListener('click', () => { if (ed) { pausePlay(); seekEd(ed.head + 0.1); } });
+            $('tFull').addEventListener('click', () => { if (!ed) return; ed.start = 0; ed.end = ed.dur; updateTrimUI(); });
+            document.querySelectorAll('#editTabs .tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+            $('rotL').addEventListener('click', () => rotateEd(-1));
+            $('rotR').addEventListener('click', () => rotateEd(1));
+            $('cancelEditBtn').addEventListener('click', closeEditor);
+            $('editX').addEventListener('click', closeEditor);
+
+            $('resetCropBtn').addEventListener('click', async () => {
+                if (!ed) return;
+                const it = ed.it;
+                it.crop = null; it.trim = null; it.imgDur = null; it.rotate = 0;
+                closeEditor();
+                try { await buildThumb(it); } catch (e) { /* ignore */ }
+                renderGrid(); schedulePreview();
+            });
+            $('saveEditBtn').addEventListener('click', async () => {
+                if (!ed) return;
+                syncCrop();
+                const it = ed.it;
+                it.rotate = ed.rot;
+                it.crop = ed.crop && ed.crop.w > 0.01 && ed.crop.h > 0.01 ? { ...ed.crop } : null;
+                if (ed.isVideo) {
+                    const full = ed.start <= 0.05 && ed.end >= ed.dur - 0.05;
+                    it.trim = full ? null : { start: ed.start, end: ed.end };
+                } else {
+                    const v = parseFloat($('editDur').value);
+                    it.imgDur = v > 0 ? clamp(v, 0.5, 60) : null;
+                }
+                closeEditor();
+                try { await buildThumb(it); } catch (e) { /* ignore */ }
+                renderGrid(); schedulePreview();
+            });
+
+            /* ---------- popups: enlarged preview + keyboard ---------- */
+            $('previewBtn').addEventListener('click', () => { renderPreviewTo(bctx, big.width, big.height); showModal('bigModal', true); });
+            $('bigClose').addEventListener('click', () => showModal('bigModal', false));
+            $('bigModal').addEventListener('click', (e) => { if (e.target === $('bigModal')) showModal('bigModal', false); });
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                if (!$('editModal').classList.contains('hidden')) closeEditor();
+                if (!$('bigModal').classList.contains('hidden')) showModal('bigModal', false);
+                if (!$('watchModal').classList.contains('hidden')) $('watchClose').click();
+            });
+
+            /* =====================================================================
+             *  EXPORT  (WebCodecs H.264 + AAC  ->  .mp4 via mp4-muxer)
+             * ===================================================================== */
+            function setBusy(b) {
+                $('startBtn').disabled = b;
+                $('stopBtn').disabled = !b;
+            }
+            function clearResult() {
+                $('result').classList.add('hidden');
+                if (resultURL) { URL.revokeObjectURL(resultURL); resultURL = null; }
+                resultBlob = null;
+            }
+            $('stopBtn').addEventListener('click', () => { cancelled = true; setStatus('Cancelling…'); });
+            $('startBtn').addEventListener('click', exportVideo);
+            window.addEventListener('beforeunload', (e) => { if (exporting) { e.preventDefault(); e.returnValue = ''; } });
+
+            async function resolveExtra(file, defUrl, label, tempURLs) {
+                let blob = file || null;
+                if (!blob) {
+                    try {
+                        const r = await fetch(defUrl);
+                        if (!r.ok) throw new Error('missing');
+                        blob = await r.blob();
+                        if (!blob.size || /html/i.test(blob.type)) throw new Error('missing');
+                    } catch (e) { note(`${label}: default file (${defUrl}) not found, skipped.`); return null; }
+                }
+                const url = URL.createObjectURL(blob);
+                tempURLs.push(url);
+                try {
+                    const v = await loadVideoEl(url);
+                    const d = v.duration;
+                    releaseVideo(v);
+                    if (!isFinite(d) || d <= 0) throw new Error('bad duration');
+                    return { url, blob, duration: d };
+                } catch (e) { note(`${label} video could not be loaded, skipped.`); return null; }
+            }
+
+            async function buildSegments(tempURLs) {
+                const segs = [];
+                const secPer = Math.max(0.5, Number(state.secPer) || 5);
+                const fullVids = state.media.videoLayout === 'full';
+
+                if (state.useIntro) {
+                    const x = await resolveExtra($('introFile').files[0], DEFAULT_INTRO_URL, 'Intro', tempURLs);
+                    if (x) segs.push({ kind: 'video', role: 'intro', name: 'intro', url: x.url, blob: x.blob, start: 0, dur: x.duration, rot: 0, crop: null, full: true });
+                }
+                for (const it of items) {
+                    if (it.type === 'image') {
+                        segs.push({ kind: 'image', role: 'user', name: it.name, item: it, dur: it.imgDur || secPer });
+                    } else {
+                        const s = it.trim ? it.trim.start : 0;
+                        const e = it.trim ? it.trim.end : it.duration;
+                        segs.push({ kind: 'video', role: 'user', name: it.name, item: it, url: it.url, blob: it.file, start: s, dur: Math.max(0.2, e - s), rot: it.rotate || 0, crop: it.crop, full: fullVids });
+                    }
+                }
+                if (state.useOutro) {
+                    const x = await resolveExtra($('outroFile').files[0], DEFAULT_OUTRO_URL, 'Outro', tempURLs);
+                    if (x) segs.push({ kind: 'video', role: 'outro', name: 'outro', url: x.url, blob: x.blob, start: 0, dur: x.duration, rot: 0, crop: null, full: true });
+                }
+                let t = 0;
+                segs.forEach((s) => { s.t0 = t; t += s.dur; });
+                return { segs, total: t };
+            }
+
+            async function pickVideoConfig() {
+                const sizes = { '1080': [1080, 1920], '720': [720, 1280], '540': [540, 960] };
+                const order = state.out.res === '1080' ? ['1080', '720', '540'] : state.out.res === '720' ? ['720', '540'] : ['540'];
+                const fps = Number(state.out.fps) || 30;
+                const base = { best: 20e6, high: 12e6, balanced: 7e6 }[state.out.quality] || 12e6;
+                const codecs = ['avc1.640034', 'avc1.64002A', 'avc1.640028', 'avc1.4D002A', 'avc1.4D0028', 'avc1.42002A', 'avc1.420028'];
+                for (const r of order) {
+                    const [W, H] = sizes[r];
+                    const bitrate = Math.round(base * (W * H) / (1080 * 1920) * (fps === 60 ? 1.5 : 1));
+                    for (const codec of codecs) {
+                        const cfg = { codec, width: W, height: H, bitrate, framerate: fps, latencyMode: 'quality', avc: { format: 'avc' } };
+                        try {
+                            const s = await VideoEncoder.isConfigSupported(cfg);
+                            if (s && s.supported) {
+                                if (r !== state.out.res) note(`The selected resolution isn't supported on this device; exported at ${W}×${H} instead.`);
+                                return { W, H, fps, cfg };
+                            }
+                        } catch (e) { /* try next */ }
+                    }
+                }
+                throw new Error('No H.264 video encoder is available in this browser/device.');
+            }
+
+            async function pickAudioConfig() {
+                if (typeof AudioEncoder === 'undefined') return null;
+                const cands = [
+                    { codec: 'mp4a.40.2', bitrate: 192000, muxer: 'aac' },
+                    { codec: 'opus', bitrate: 160000, muxer: 'opus' },
+                ];
+                for (const c of cands) {
+                    try {
+                        const s = await AudioEncoder.isConfigSupported({ codec: c.codec, sampleRate: AUDIO_SR, numberOfChannels: 2, bitrate: c.bitrate });
+                        if (s && s.supported) return c;
+                    } catch (e) { /* next */ }
+                }
+                return null;
+            }
+
+            async function mixAudio(segs, total) {
+                const music = $('audioFile').files[0];
+                const useVid = state.audio.videoSound && segs.some((s) => s.kind === 'video');
+                if (!music && !useVid) return null;
+                const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(total * AUDIO_SR)), AUDIO_SR);
+                let any = false;
+
+                if (music) {
+                    try {
+                        const buf = await ctx.decodeAudioData(await music.arrayBuffer());
+                        const src = ctx.createBufferSource();
+                        src.buffer = buf; src.loop = !!state.audio.loop;
+                        const g = ctx.createGain();
+                        const vol = state.audio.musicVol / 100;
+                        const fadeAt = Math.max(0, total - 1.5);
+                        g.gain.setValueAtTime(vol, 0);
+                        g.gain.setValueAtTime(vol, fadeAt);
+                        g.gain.linearRampToValueAtTime(0, total);
+                        src.connect(g); g.connect(ctx.destination);
+                        src.start(0, 0, total);
+                        any = true;
+                    } catch (e) { note('The music file could not be decoded; exported without music.'); }
+                }
+
+                if (useVid) {
+                    const vol = state.audio.videoVol / 100;
+                    for (const s of segs) {
+                        if (s.kind !== 'video' || !s.blob) continue;
+                        if (s.blob.size > MAX_VIDEO_AUDIO_BYTES) { note(`Sound from the very large video "${s.name}" was skipped.`); continue; }
+                        try {
+                            const buf = await ctx.decodeAudioData(await s.blob.arrayBuffer());
+                            const src = ctx.createBufferSource();
+                            src.buffer = buf;
+                            const g = ctx.createGain(); g.gain.value = vol;
+                            src.connect(g); g.connect(ctx.destination);
+                            src.start(s.t0, Math.min(s.start, Math.max(0, buf.duration - 0.01)), s.dur);
+                            any = true;
+                        } catch (e) { /* video has no audio track - fine */ }
+                    }
+                }
+                if (!any) return null;
+                return ctx.startRendering();
+            }
+
+            // Cap the number of frames waiting inside an encoder.
+            async function drain(enc, max) {
+                const hasDq = 'ondequeue' in enc;
+                while (enc.encodeQueueSize > max && enc.state === 'configured') {
+                    await Promise.race([
+                        hasDq ? new Promise((r) => enc.addEventListener('dequeue', r, { once: true })) : sleep(4),
+                        sleep(1000),
+                    ]);
+                }
+            }
+
+            // Renders the rotated + cropped photo once, downscaled to what the frame needs.
+            async function prepareImage(it, W, H) {
+                const img = await loadImage(it.url);
+                const sw = img.naturalWidth, sh = img.naturalHeight, rot = it.rotate || 0;
+                const [rw, rh] = rotDims(sw, sh, rot);
+                const c = it.crop;
+                const cw = c ? c.w * rw : rw, ch = c ? c.h * rh : rh;
+                const r = mediaRect(W, H);
+                const base = state.media.fit === 'contain' ? Math.min(r.w / cw, r.h / ch) : Math.max(r.w / cw, r.h / ch);
+                const need = base * (state.media.zoom ? 1 + state.media.zoomAmt / 100 : 1);
+                const s = Math.min(1, need);
+                const cv = document.createElement('canvas');
+                cv.width = Math.max(1, Math.round(cw * s)); cv.height = Math.max(1, Math.round(ch * s));
+                const x = cv.getContext('2d');
+                x.imageSmoothingQuality = 'high';
+                drawMedia(x, img, sw, sh, rot, c, 0, 0, cv.width, cv.height, 'cover', 1, 1, 0);
+                img.removeAttribute('src');
+                return cv;
+            }
+
+            const seekTime = (seg, local) => Math.min(seg.start + local, (seg.el.duration || 1e9) - 0.04);
+
+            async function drawExportFrame(ctx, W, H, seg, local) {
+                if (seg.full) {
+                    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+                    if (seg.el) {
+                        await seekVideo(seg.el, seekTime(seg, local));
+                        drawMedia(ctx, seg.el, seg.el.videoWidth, seg.el.videoHeight, seg.rot, seg.crop, 0, 0, W, H, 'cover', 1, 1, 0);
+                    }
+                    return;
+                }
+                drawBackground(ctx, W, H);
+                const r = mediaRect(W, H), m = state.media;
+                if (seg.kind === 'image') {
+                    if (seg.prep) {
+                        const progress = seg.dur > 0 ? local / seg.dur : 0;
+                        const zoom = m.zoom ? 1 + (m.zoomAmt / 100) * progress : 1;
+                        let alpha = 1;
+                        if (m.fade) { const fd = Math.min(0.4, seg.dur / 3); alpha = clamp(Math.min((local + 0.02) / fd, (seg.dur - local) / fd), 0, 1); }
+                        drawMedia(ctx, seg.prep, seg.prep.width, seg.prep.height, 0, null, r.x, r.y, r.w, r.h, m.fit, zoom, alpha, r.radius);
+                    }
+                } else if (seg.el) {
+                    await seekVideo(seg.el, seekTime(seg, local));
+                    drawMedia(ctx, seg.el, seg.el.videoWidth, seg.el.videoHeight, seg.rot, seg.crop, r.x, r.y, r.w, r.h, m.fit, 1, 1, r.radius);
+                }
+                drawTexts(ctx, W, H);
+            }
+
+            async function exportVideo() {
+                if (exporting) return;
+                const missingLabels = new Set();
+                for (const layer of state.layers) {
+                    if (layer.visible === false || (layer.text || '').trim()) continue;
+                    const label = (layer.prefix || '').trim().replace(/\s*:\s*$/, '');
+                    if (label === 'निमित्त' || label === 'स्थान') missingLabels.add(label);
+                }
+                if (missingLabels.size) {
+                    notes = [];
+                    setStatus(`Enter text for ${[...missingLabels].join(' and ')} or hide or remove the empty lines.`, 'err');
+                    return;
+                }
+                if (!items.length) { notes = []; setStatus('Please choose photos or videos from your gallery first.', 'err'); return; }
+                if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || !window.Mp4Muxer) {
+                    notes = [];
+                    setStatus('MP4 export needs the latest Chrome, Edge or Safari, plus an internet connection (the muxer library loads from a CDN).', 'err');
+                    return;
+                }
+                exporting = true; cancelled = false; notes = []; statusPinned = false;
+                setBusy(true); clearResult(); setProgress(0);
+                let wake = null, venc = null, aenc = null, encErr = null;
+                const tempURLs = [];
+                const tStart = performance.now();
+                try {
+                    try { wake = await (navigator.wakeLock && navigator.wakeLock.request('screen')); } catch (e) { /* ignore */ }
+                    setStatus('Preparing (fonts, intro/outro)…');
+                    await ensureFont();
+                    const { W, H, fps, cfg } = await pickVideoConfig();
+                    const { segs, total } = await buildSegments(tempURLs);
+                    if (cancelled) throw new Error('__cancel__');
+
+                    setStatus('Mixing audio…');
+                    let audioBuf = null, acfg = null;
+                    try { audioBuf = await mixAudio(segs, total); } catch (e) { note('Audio mixing failed: ' + e.message); }
+                    if (audioBuf) {
+                        acfg = await pickAudioConfig();
+                        if (!acfg) { note('No audio encoder is available in this browser — the video was exported without sound.'); audioBuf = null; }
+                        else if (acfg.muxer === 'opus') note('No AAC encoder was available, so Opus audio was used — some apps/players may play the video without sound.');
+                    }
+                    if (cancelled) throw new Error('__cancel__');
+
+                    const muxer = new Mp4Muxer.Muxer({
+                        target: new Mp4Muxer.ArrayBufferTarget(),
+                        video: { codec: 'avc', width: W, height: H, frameRate: fps },
+                        audio: audioBuf ? { codec: acfg.muxer, numberOfChannels: 2, sampleRate: AUDIO_SR } : undefined,
+                        fastStart: 'in-memory',
+                        firstTimestampBehavior: 'offset',
+                    });
+                    venc = new VideoEncoder({
+                        output: (chunk, meta) => { try { muxer.addVideoChunk(chunk, meta); } catch (e) { encErr = e; } },
+                        error: (e) => { encErr = e; },
+                    });
+                    venc.configure(cfg);
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = W; canvas.height = H;
+                    const ctx = canvas.getContext('2d', { alpha: false });
+                    const totalFrames = Math.max(1, Math.round(total * fps));
+
+                    const enter = async (seg) => {
+                        if (seg.kind === 'image') {
+                            try { seg.prep = await prepareImage(seg.item, W, H); } catch (e) { seg.prep = null; note(`Photo skipped: ${seg.name}`); }
                         } else {
-                            resolve({ file, type, originalSrc: src, croppedSrc: src, name: file.name, cropData: null });
+                            try { seg.el = await loadVideoEl(seg.url); } catch (e) { seg.el = null; note(`Video could not be loaded: ${seg.name}`); }
                         }
                     };
-                    reader.readAsDataURL(file);
-                })));
+                    const leave = (seg) => { if (seg.el) { releaseVideo(seg.el); seg.el = null; } seg.prep = null; };
 
+                    let idx = -1;
+                    for (let f = 0; f < totalFrames; f++) {
+                        if (cancelled) throw new Error('__cancel__');
+                        if (encErr) throw encErr;
+                        const t = f / fps;
+                        let ni = Math.max(idx, 0);
+                        while (ni < segs.length - 1 && t >= segs[ni].t0 + segs[ni].dur - 1e-6) ni++;
+                        if (ni !== idx) { if (idx >= 0) leave(segs[idx]); idx = ni; await enter(segs[idx]); }
+                        const seg = segs[idx];
+                        await drawExportFrame(ctx, W, H, seg, clamp(t - seg.t0, 0, seg.dur));
 
+                        const frame = new VideoFrame(canvas, { timestamp: Math.round((f * 1e6) / fps), duration: Math.round(1e6 / fps) });
+                        venc.encode(frame, { keyFrame: f % (fps * 2) === 0 });
+                        frame.close();
 
-                imageThumbnailGrid.innerHTML = ''; // Clear previous thumbnails
-                imageState.forEach((media, index) => {
-                    const thumbContainer = document.createElement('div');
-                    thumbContainer.className = 'relative group';
-                    thumbContainer.dataset.index = index;
+                        if (f % 3 === 0) {
+                            pctx.drawImage(canvas, 0, 0, PREVIEW_W, PREVIEW_H);
+                            if (bigOpen()) bctx.drawImage(canvas, 0, 0, big.width, big.height);
+                        }
+                        await drain(venc, 10);
+                        if (f % 6 === 0) {
+                            const el = (performance.now() - tStart) / 1000;
+                            const eta = f > 10 ? (el / f) * (totalFrames - f) : null;
+                            setProgress((f / totalFrames) * 85);
+                            setStatus(`Rendering video… frame ${f}/${totalFrames}` + (eta != null ? ` · ~${Math.ceil(eta)}s left` : '') + ' (keep the screen on)');
+                            await yieldNow();
+                        }
+                    }
+                    if (idx >= 0) leave(segs[idx]);
 
-                    const img = document.createElement('img');
-                    img.src = media.type === 'video' ? media.posterSrc : media.originalSrc;
-                    img.className = 'w-full h-full object-cover rounded-md aspect-square';
-                    thumbContainer.appendChild(img);
+                    setProgress(86); setStatus('Finalizing video…');
+                    await venc.flush();
+                    if (encErr) throw encErr;
 
-                    const overlay = document.createElement('div');
-                    overlay.className = 'absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 flex items-center justify-center transition-opacity rounded-md';
+                    if (audioBuf) {
+                        setProgress(90); setStatus('Encoding audio…');
+                        aenc = new AudioEncoder({
+                            output: (chunk, meta) => { try { muxer.addAudioChunk(chunk, meta); } catch (e) { encErr = e; } },
+                            error: (e) => { encErr = e; },
+                        });
+                        aenc.configure({ codec: acfg.codec, sampleRate: AUDIO_SR, numberOfChannels: 2, bitrate: acfg.bitrate });
+                        const ch0 = audioBuf.getChannelData(0);
+                        const ch1 = audioBuf.numberOfChannels > 1 ? audioBuf.getChannelData(1) : ch0;
+                        const N = audioBuf.length, CH = AUDIO_SR;
+                        for (let off = 0; off < N; off += CH) {
+                            if (cancelled) throw new Error('__cancel__');
+                            if (encErr) throw encErr;
+                            const n = Math.min(CH, N - off);
+                            const data = new Float32Array(n * 2);
+                            data.set(ch0.subarray(off, off + n), 0);
+                            data.set(ch1.subarray(off, off + n), n);
+                            const ad = new AudioData({ format: 'f32-planar', sampleRate: AUDIO_SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((off / AUDIO_SR) * 1e6), data });
+                            aenc.encode(ad); ad.close();
+                            await drain(aenc, 8);
+                            await yieldNow();
+                        }
+                        await aenc.flush();
+                        if (encErr) throw encErr;
+                    }
 
-                    const button = document.createElement('button');
-                    button.textContent = 'Crop';
-                    button.className = 'text-white text-sm bg-blue-600 px-3 py-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity';
-                    button.onclick = () => openCropModal(index);
+                    setProgress(97); setStatus('Writing MP4 file…');
+                    muxer.finalize();
+                    const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+                    if (!blob.size) throw new Error('The output file is empty.');
 
-                    overlay.appendChild(button);
-                    thumbContainer.appendChild(overlay);
+                    resultBlob = blob;
+                    resultURL = URL.createObjectURL(blob);
+                    const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+                    const fname = `ramdwara-reel-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.mp4`;
+                    const dl = $('dlBtn'); dl.href = resultURL; dl.download = fname;
+                    const file = new File([blob], fname, { type: 'video/mp4' });
+                    const canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+                    $('shareWrap').classList.toggle('hidden', !canShare);
+                    $('shareBtn').onclick = () => navigator.share({ files: [file], title: 'Satsang Reel' }).catch(() => { });
+                    $('result').classList.remove('hidden');
+                    setProgress(100);
+                    setStatus(`✅ Done! ${(blob.size / 1048576).toFixed(1)} MB · ${fmtDur(total)} · ${W}×${H} · ${fps} fps · took ${Math.round((performance.now() - tStart) / 1000)}s`, 'ok');
+                } catch (e) {
+                    if (e && e.message === '__cancel__') { setProgress(0); setStatus('Cancelled.'); }
+                    else { console.error(e); setProgress(0); setStatus('Error: ' + ((e && e.message) || e), 'err'); }
+                } finally {
+                    try { if (venc && venc.state !== 'closed') venc.close(); } catch (e) { /* ignore */ }
+                    try { if (aenc && aenc.state !== 'closed') aenc.close(); } catch (e) { /* ignore */ }
+                    tempURLs.forEach((u) => URL.revokeObjectURL(u));
+                    try { if (wake && wake.release) await wake.release(); } catch (e) { /* ignore */ }
+                    exporting = false; cancelled = false;
+                    setBusy(false);
+                    schedulePreview();
+                }
+            }
 
-                    imageThumbnailGrid.appendChild(thumbContainer);
-                });
-
-
-                imageReviewContainer.classList.remove('hidden');
-                updateStatus(`Ready. ${files.length} images loaded. Crop them or proceed to recording.`);
+            // result player
+            $('watchBtn').addEventListener('click', () => {
+                if (!resultURL) return;
+                const v = $('watchVideo'); v.src = resultURL; showModal('watchModal', true); v.play().catch(() => { });
+            });
+            $('watchClose').addEventListener('click', () => {
+                const v = $('watchVideo'); v.pause(); v.removeAttribute('src'); v.load(); showModal('watchModal', false);
             });
 
+            /* =====================================================================
+             *  INIT
+             * ===================================================================== */
+            // On phones only the first two sections start open (less scrolling).
+            const small = window.matchMedia('(max-width: 639px)').matches;
+            document.querySelectorAll('details.card').forEach((d) => { d.open = !small || d.hasAttribute('data-open-mobile'); });
 
-            // --- MAIN LOGIC ---
-            // --- MAIN LOGIC ---
-            startBtn.addEventListener('click', async () => {
-                startBtn.disabled = true;
-                stopBtn.disabled = false;
-
-                if (imageState.length === 0) {
-                    updateStatus("ERROR: Please select an images folder first.", true);
-                    startBtn.disabled = false;
-                    stopBtn.disabled = true;
-                    return;
-                }
-
-                updateStatus("1. Loading cropped media...");
-                const secPer = Math.max(1, Number(secPerInput.value) || 5);
-
-                const seq = [];
-
-                // --- Build sequence: include videos & images, attach their media reference ---
-                const introSource = introFile.files.length ? introFile.files[0] : DEFAULT_INTRO_URL;
-                const outroSource = outroFile.files.length ? outroFile.files[0] : DEFAULT_OUTRO_URL;
-
-                const canLoadVideo = (video, name) => new Promise(resolve => {
-                    video.addEventListener('canplay', () => resolve(video));
-                    video.addEventListener('error', () => {
-                        updateStatus(`Warning: ${name} video could not load.`, true);
-                        resolve(null);
-                    });
-                    setTimeout(() => resolve(null), 4000);
-                });
-
-                updateStatus("2. Loading intro video...");
-                const introVid = await canLoadVideo(makeVideoElement(introSource), "Intro");
-                if (introVid) seq.push({ type: 'video', obj: introVid, media: { cropData: null, trim: { start: 0, end: introVid.duration } } });
-
-                // add user images & videos
-                for (const media of imageState) {
-                    if (media.type === 'image') {
-                        const img = new Image();
-                        img.src = media.croppedSrc;
-                        seq.push({ type: 'image', obj: img, duration: secPer, media });
-                    } else if (media.type === 'video') {
-                        const v = makeVideoElement(media.originalSrc);
-                        seq.push({ type: 'video', obj: v, media });
-                    }
-                }
-
-                updateStatus("3. Loading outro video...");
-                const outroVid = await canLoadVideo(makeVideoElement(outroSource), "Outro");
-                if (outroVid) seq.push({ type: 'video', obj: outroVid, media: { cropData: null, trim: { start: 0, end: outroVid.duration } } });
-
-                // --- Audio setup ---
-                let audioContext, bgAudioBuffer;
-                if (audioFile.files.length) {
-                    updateStatus("4. Loading audio file...");
-                    try {
-                        audioContext = new AudioContext();
-                        const arrayBuffer = await audioFile.files[0].arrayBuffer();
-                        bgAudioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-                        updateStatus("Audio loaded successfully.");
-                    } catch (e) {
-                        updateStatus("ERROR: Could not process audio file.", true);
-                        startBtn.disabled = false; stopBtn.disabled = true; return;
-                    }
-                }
-
-                // --- Recorder setup ---
-                updateStatus("5. Setting up recorder...");
-                const canvasStream = offscreenCanvas.captureStream(FPS);
-                const audioDestination = audioContext ? audioContext.createMediaStreamDestination() : null;
-                const finalStream = new MediaStream([
-                    ...canvasStream.getVideoTracks(),
-                    ...(audioDestination ? audioDestination.stream.getAudioTracks() : [])
-                ]);
-
-                const recorder = new MediaRecorder(finalStream, { mimeType: 'video/webm;codecs=vp9,opus' });
-                const recordedBlobs = [];
-                recorder.ondataavailable = e => { if (e.data.size) recordedBlobs.push(e.data); };
-                recorder.onstop = () => {
-                    const blob = new Blob(recordedBlobs, { type: 'video/webm' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `reel.webm`;
-                    a.className = 'inline-block mt-4 px-5 py-2.5 bg-green-600 text-white font-medium uppercase rounded-lg shadow-md hover:bg-green-700';
-                    a.textContent = `Download Reel`;
-                    updateStatus('Recording finished. Click below to download.<br>');
-                    status.appendChild(a);
-                };
-
-                recorder.start();
-                updateStatus("✅ Recording started...");
-                if (bgAudioBuffer) {
-                    const bgAudioSourceNode = audioContext.createBufferSource();
-                    bgAudioSourceNode.buffer = bgAudioBuffer;
-                    bgAudioSourceNode.connect(audioDestination);
-                    bgAudioSourceNode.connect(audioContext.destination);
-                    bgAudioSourceNode.start(0);
-                }
-
-                let stopped = false;
-                stopBtn.onclick = () => { stopped = true; };
-
-                const drawPreview = () => pctx.drawImage(offscreenCanvas, 0, 0, PREVIEW_W, PREVIEW_H);
-
-                // --- Render each sequence item ---
-                for (const item of seq) {
-                    if (stopped) break;
-
-                    if (item.type === 'video') {
-                        await new Promise(resolve => {
-                            const video = item.obj;
-                            const media = item.media;
-                            const crop = media?.cropData;
-                            const trim = media?.trim || { start: 0, end: video.duration };
-
-                            video.currentTime = trim.start || 0;
-                            video.play();
-
-                            const drawFrame = () => {
-                                if (stopped || video.currentTime >= (trim.end || video.duration) || video.ended) {
-                                    video.pause();
-                                    return resolve();
-                                }
-
-                                octx.clearRect(0, 0, OUT_W, OUT_H);
-
-                                if (crop) {
-                                    const { x, y, width, height } = crop;
-                                    const scale = Math.max(OUT_W / width, OUT_H / height);
-                                    const dw = width * scale;
-                                    const dh = height * scale;
-                                    octx.drawImage(video, x, y, width, height, (OUT_W - dw) / 2, (OUT_H - dh) / 2, dw, dh);
-                                } else {
-                                    const scale = Math.max(OUT_W / video.videoWidth, OUT_H / video.videoHeight);
-                                    const dw = video.videoWidth * scale;
-                                    const dh = video.videoHeight * scale;
-                                    octx.drawImage(video, (OUT_W - dw) / 2, (OUT_H - dh) / 2, dw, dh);
-                                }
-
-                                drawPreview();
-                                requestAnimationFrame(drawFrame);
-                            };
-
-                            requestAnimationFrame(drawFrame);
-                        });
-                    }
-
-                    else if (item.type === 'image') {
-                        await new Promise(resolve => {
-                            const start = performance.now();
-                            const step = now => {
-                                const elapsed = (now - start) / 1000;
-                                if (stopped || elapsed > item.duration) return resolve();
-
-                                drawTemplateText(octx, OUT_W, OUT_H, branchText.value, satsangPlaceText.value, templateBgColor.value);
-
-                                const progress = Math.min(1, elapsed / item.duration);
-                                const zoom = 1 + 0.10 * progress;
-                                const img = item.obj;
-                                const imgContainerY = OUT_H * 0.32, imgContainerH = OUT_H * 0.36;
-                                const imgContainerW = OUT_W;
-
-                                const containerAspectRatio = imgContainerW / imgContainerH;
-                                const imageAspectRatio = img.width / img.height;
-
-                                let scale = imageAspectRatio > containerAspectRatio
-                                    ? imgContainerH / img.height
-                                    : imgContainerW / img.width;
-                                scale *= zoom;
-
-                                const drawWidth = img.width * scale;
-                                const drawHeight = img.height * scale;
-                                const dx = (imgContainerW - drawWidth) / 2;
-                                const dy = imgContainerY + (imgContainerH - drawHeight) / 2;
-
-                                octx.save();
-                                octx.beginPath();
-                                octx.rect(0, imgContainerY, imgContainerW, imgContainerH);
-                                octx.clip();
-                                octx.drawImage(img, dx, dy, drawWidth, drawHeight);
-                                octx.restore();
-
-                                drawPreview();
-                                requestAnimationFrame(step);
-                            };
-                            requestAnimationFrame(step);
-                        });
-                    }
-                }
-
-                // --- Finalize ---
-                if (recorder.state === "recording") recorder.stop();
-                if (audioContext && audioContext.state !== 'closed') audioContext.close();
-                startBtn.disabled = false;
-                stopBtn.disabled = true;
-                updateStatus("Processing final video...");
-            });
-
+            initBindings();
+            renderLayers();
+            renderPresets();
+            updateVisibility();
+            renderGrid();
+            renderPreview();
+            ensureFont().then(schedulePreview);
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedulePreview);
         })();
     </script>
-
 </body>
 
 </html>
