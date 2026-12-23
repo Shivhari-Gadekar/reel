@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Eczar:wght@400;700&amp;family=Noto+Serif+Devanagari:wght@400;700&amp;family=Playfair+Display:wght@400;700&amp;family=Poppins:wght@400;700&amp;display=swap"
+        href="https://fonts.googleapis.com/css2?family=Baskervville:wght@400;700&amp;family=Eczar:wght@400;700&amp;family=Lora:wght@400;700&amp;family=Alice:wght@400;700&amp;family=Noto+Serif+Devanagari:wght@400;700&amp;family=Playfair+Display:wght@400;700&amp;family=Poppins:wght@400;700&amp;display=swap"
         rel="stylesheet">
     <style>
         html { -webkit-text-size-adjust: 100%; }
@@ -134,6 +134,13 @@
             <!-- 2. TEXT -->
             <details class="card" open data-open-mobile>
                 <summary class="sec">2. Text (everything is editable)</summary>
+                <div class="mb-3">
+                    <label class="lbl" for="templateSelect">Text template</label>
+                    <select id="templateSelect" class="inp" data-bind="template">
+                        <option value="hindi">Hindi</option>
+                        <option value="english">English</option>
+                    </select>
+                </div>
                 <div id="layers" class="space-y-2"></div>
                 <div class="flex flex-wrap gap-2 mt-3">
                     <button id="addLayerBtn" class="btn btn-ghost">➕ Add text line</button>
@@ -148,6 +155,9 @@
                             <option value="Poppins">Poppins</option>
                             <option value="Eczar">Eczar</option>
                             <option value="Playfair Display">Playfair (Serif)</option>
+                            <option value="Lora">Lora</option>
+                            <option value="Alice">Alice</option>
+                            <option value="Baskervville">Baskervville</option>
                         </select>
                     </div>
                     <div>
@@ -441,6 +451,9 @@
                 'Poppins': '"Poppins", sans-serif',
                 'Eczar': '"Eczar", sans-serif',
                 'Playfair Display': '"Playfair Display", serif',
+                'Lora': '"Lora", "Noto Serif Devanagari", serif',
+                'Alice': '"Alice", "Noto Serif Devanagari", sans-serif',
+                'Baskervville': '"Baskervville", "Noto Serif Devanagari", serif',
             };
 
             const GRADIENT_PRESETS = [
@@ -453,17 +466,18 @@
                 { name: 'Gold', c1: '#FFFBEB', c3: '#FDE68A', c2: '#F59E0B', angle: 160 },
             ];
 
-            function defaultLayers() {
+            function defaultLayers(template = 'hindi') {
+                const english = template === 'english';
                 return [
-                    { text: '।। सतस्वरुप राम ।।', y: 5, size: 3, bold: true, color: '#1f2937', visible: true },
-                    { text: 'रामद्वारा (जगतपाल) जलगाँव', y: 12, size: 4, bold: true, color: '#1f2937', visible: true },
-                    { text: ' महाराष्ट्र संचालित', y: 18, size: 4, bold: true, color: '#1f2937', visible: true },
-                    { prefix: 'शाखा : ', text: 'बुरहानपुर', y: 24, size: 4, bold: true, color: '#1f2937', visible: true },
-                    { text: 'राम नाम लो,', y: 77, size: 4, bold: true, color: '#1f2937', visible: true },
-                    { text: 'भाग जगाओ।', y: 83, size: 4, bold: true, color: '#1f2937', visible: true },
-                    { prefix: 'निमित्त :', text: '', placeholder: 'e.g. मृत्यु पश्चात', y: 90, size: 2.5, bold: true, color: '#1f2937', visible: true },
-                    { prefix: 'स्थान :', text: '', placeholder: 'e.g. खकनार', y: 95, size: 2.5, bold: true, color: '#1f2937', visible: true },
-                ];
+                    { text: english ? '।। Satswaroop Ram ।।' : '।। सतस्वरुप राम ।।', y: 5, size: 3 },
+                    { text: english ? 'Directed by Ramdwara' : 'रामद्वारा (जगतपाल) जलगाँव', y: 12, size: 3.5 },
+                    { text: english ? 'Jagatpal Jalgaon, Maharashtra' : ' महाराष्ट्र संचालित', y: 18, size: 3.5 },
+                    { prefix: english ? 'Branch:' : 'शाखा : ', text: english ? 'Burhanpur' : 'बुरहानपुर', y: 24, size: 3.6 },
+                    { text: english ? 'CHANT RAM NAM' : 'राम नाम लो,', y: 77, size: 3.6 },
+                    { text: english ? 'ENLIGHTEN YOUR FUTURE' : 'भाग जगाओ।', y: 83, size: 3.6 },
+                    { prefix: english ? 'Occasion:' : 'निमित्त :', text: '', placeholder: english ? 'e.g. 10th Day Rituals' : 'e.g. मृत्यु पश्चात', y: 90, size: 2.5 },
+                    { prefix: english ? 'Satsang Place:' : 'स्थान :', text: '', placeholder: english ? 'e.g. Khaknar' : 'e.g. खकनार', y: 95, size: 2.5 },
+                ].map((layer) => ({ ...layer, bold: true, color: '#1f2937', visible: true }));
             }
 
             function defaultMedia() {
@@ -474,7 +488,9 @@
                 return {
                     font: DEFAULT_FONT,
                     shadow: false,
+                    template: 'hindi',
                     layers: defaultLayers(),
+                    inactiveTemplateLayers: null,
                     bg: { mode: 'gradient', c1: '#FFF7ED', c2: '#FDBA74', c3: '#FDE68A', use3: true, angle: 180, solid: '#FEF2F2', dim: 20 },
                     media: defaultMedia(),
                     secPer: 5,
@@ -764,12 +780,18 @@
                 $('zoomAmtWrap').classList.toggle('hidden', !state.media.zoom);
             }
             function onChange(path) {
+                if (path === 'template') {
+                    const nextLayers = state.inactiveTemplateLayers ?? defaultLayers(state.template);
+                    state.inactiveTemplateLayers = state.layers;
+                    state.layers = nextLayers;
+                    renderLayers();
+                }
                 updateVisibility();
                 refreshVals();
                 scheduleSave();
                 schedulePreview();
                 updateInfo();
-                if (path === 'font') scheduleFont();
+                if (path === 'font' || path === 'template') scheduleFont();
             }
             function initBindings() {
                 document.querySelectorAll('[data-bind]').forEach((el) => {
@@ -840,8 +862,8 @@
                 renderLayers(); scheduleSave(); schedulePreview();
             });
             $('resetTextBtn').addEventListener('click', () => {
-                state.layers = defaultLayers();
-                renderLayers(); scheduleSave(); schedulePreview();
+                state.layers = defaultLayers(state.template);
+                renderLayers(); scheduleSave(); schedulePreview(); scheduleFont();
             });
             $('allTextColor').addEventListener('input', (e) => {
                 state.layers.forEach((l) => { l.color = e.target.value; });
@@ -1616,7 +1638,7 @@
                 for (const layer of state.layers) {
                     if (layer.visible === false || (layer.text || '').trim()) continue;
                     const label = (layer.prefix || '').trim().replace(/\s*:\s*$/, '');
-                    if (label === 'निमित्त' || label === 'स्थान') missingLabels.add(label);
+                    if (['निमित्त', 'स्थान', 'Occasion', 'Location'].includes(label)) missingLabels.add(label);
                 }
                 if (missingLabels.size) {
                     notes = [];
