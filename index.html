@@ -466,6 +466,8 @@
                 { name: 'Gold', c1: '#FFFBEB', c3: '#FDE68A', c2: '#F59E0B', angle: 160 },
             ];
 
+            const SATSANG_PLACE_LABEL = 'Satsang Place';
+
             function defaultLayers(template = 'hindi') {
                 const english = template === 'english';
                 return [
@@ -476,7 +478,7 @@
                     { text: english ? 'CHANT RAM NAM' : 'राम नाम लो,', y: 77, size: 3.6 },
                     { text: english ? 'ENLIGHTEN YOUR FUTURE' : 'भाग जगाओ।', y: 83, size: 3.6 },
                     { prefix: english ? 'Occasion:' : 'निमित्त :', text: '', placeholder: english ? 'e.g. 10th Day Rituals' : 'e.g. मृत्यु पश्चात', y: 90, size: 2.5 },
-                    { prefix: english ? 'Satsang Place:' : 'स्थान :', text: '', placeholder: english ? 'e.g. Khaknar' : 'e.g. खकनार', y: 95, size: 2.5 },
+                    { prefix: english ? `${SATSANG_PLACE_LABEL}:` : 'स्थान :', text: '', placeholder: english ? 'e.g. Khaknar' : 'e.g. खकनार', y: 95, size: 2.5 },
                 ].map((layer) => ({ ...layer, bold: true, color: '#1f2937', visible: true }));
             }
 
@@ -1638,7 +1640,7 @@
                 for (const layer of state.layers) {
                     if (layer.visible === false || (layer.text || '').trim()) continue;
                     const label = (layer.prefix || '').trim().replace(/\s*:\s*$/, '');
-                    if (['निमित्त', 'स्थान', 'Occasion', 'Location'].includes(label)) missingLabels.add(label);
+                    if (['निमित्त', 'स्थान', 'Occasion', SATSANG_PLACE_LABEL, 'Location'].includes(label)) missingLabels.add(label);
                 }
                 if (missingLabels.size) {
                     notes = [];
